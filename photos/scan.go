@@ -4,8 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
+	"text/tabwriter"
 )
 
 type args struct {
@@ -45,11 +47,10 @@ func Scan(arguments []string) {
 		fmt.Printf("%s: %d\n", ext, count)
 	}
 
-	fmt.Printf("Total Albums: %d\n", scanner.albums)
-	fmt.Printf("Total Images: %d\n", scanner.images)
-	fmt.Printf("Total Videos: %d\n", scanner.videos)
-	fmt.Printf("Total GIFs: %d\n", scanner.gifs)
-	fmt.Printf("Total JSON: %d\n", scanner.json)
+	fmt.Println() // Empty line separator
+
+	// Print summary of results
+	scanner.summary()
 }
 
 type scanner struct {
@@ -98,6 +99,24 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 	}
 
 	return nil
+}
+
+// totalMedia returns the total count of media files (images, videos, and GIFs) found during the scan.
+func (s *scanner) totalMedia() int {
+	return s.images + s.videos + s.gifs
+}
+
+// summary prints a summary of the scanned media files in a tabular format,
+// including total counts for albums, images, videos, GIFs, media, and JSON files.
+func (s *scanner) summary() {
+	t := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(t, "Albums:\t%d\n", s.albums)
+	fmt.Fprintf(t, "Images:\t%d\n", s.images)
+	fmt.Fprintf(t, "Videos:\t%d\n", s.videos)
+	fmt.Fprintf(t, "GIFs:\t%d\n", s.gifs)
+	fmt.Fprintf(t, "Total Media:\t%d\n", s.totalMedia())
+	fmt.Fprintf(t, "Total JSON:\t%d\n", s.json)
+	t.Flush()
 }
 
 // ----------------
