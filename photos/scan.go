@@ -78,7 +78,9 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 	}
 
 	if !d.IsDir() {
-		ext := filepath.Ext(d.Name())
+		name := d.Name()
+		ext := filepath.Ext(name)
+
 		s.counts[ext]++
 		if isImage(ext) {
 			s.images++
@@ -87,7 +89,11 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 		} else if isGif(ext) {
 			s.gifs++
 		} else if isJson(ext) {
-			s.json++
+			if filepath.Base(name) == "metadata.json" {
+				s.albums++
+			} else {
+				s.json++
+			}
 		}
 	}
 
