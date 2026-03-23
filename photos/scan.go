@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 )
 
 type args struct {
@@ -43,15 +44,60 @@ func Scan(arguments []string) {
 	for ext, count := range scanner.counts {
 		fmt.Printf("%s: %d\n", ext, count)
 	}
+
+	fmt.Printf("Total Albums: %d\n", scanner.albums)
+	fmt.Printf("Total Images: %d\n", scanner.images)
+	fmt.Printf("Total Videos: %d\n", scanner.videos)
+	fmt.Printf("Total GIFs: %d\n", scanner.gifs)
+	fmt.Printf("Total JSON: %d\n", scanner.json)
 }
 
 type scanner struct {
 	counts map[string]int
+	images int
+	videos int
+	gifs   int
+	json   int
+	albums int
+}
+
+func contains(s []string, target string) bool {
+	for _, item := range s {
+		if strings.EqualFold(item, target) {
+			return true
+		}
+	}
+	return false
+}
+
+func isImage(ext string) bool {
+	extensions := []string{".jpg", ".jpeg", ".png", ".heic", ".webp"}
+	return contains(extensions, ext)
+}
+
+func isVideo(ext string) bool {
+	extensions := []string{".mp4", ".mov", ".avi", ".mkv"}
+	return contains(extensions, ext)
+}
+
+func isGif(ext string) bool {
+	extensions := []string{".gif"}
+	return contains(extensions, ext)
+}
+
+func isJson(ext string) bool {
+	extensions := []string{".json"}
+	return contains(extensions, ext)
 }
 
 func newScanner() *scanner {
 	return &scanner{
 		counts: make(map[string]int),
+		images: 0,
+		videos: 0,
+		gifs:   0,
+		json:   0,
+		albums: 0,
 	}
 }
 
@@ -63,6 +109,15 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 	if !d.IsDir() {
 		ext := filepath.Ext(d.Name())
 		s.counts[ext]++
+		if isImage(ext) {
+			s.images++
+		} else if isVideo(ext) {
+			s.videos++
+		} else if isGif(ext) {
+			s.gifs++
+		} else if isJson(ext) {
+			s.json++
+		}
 	}
 
 	return nil
