@@ -10,22 +10,26 @@ import (
 )
 
 type scanner struct {
-	counts map[string]int
-	images int
-	videos int
-	gifs   int
-	json   int
-	albums int
+	counts         map[string]int
+	images         int
+	videos         int
+	gifs           int
+	json           int
+	albums         int
+	mediaFiles     []string
+	matchedJsonMap map[string]string
 }
 
 func newScanner() *scanner {
 	return &scanner{
-		counts: make(map[string]int),
-		images: 0,
-		videos: 0,
-		gifs:   0,
-		json:   0,
-		albums: 0,
+		counts:         make(map[string]int),
+		images:         0,
+		videos:         0,
+		gifs:           0,
+		json:           0,
+		albums:         0,
+		mediaFiles:     []string{},
+		matchedJsonMap: make(map[string]string),
 	}
 }
 
@@ -39,17 +43,28 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 		ext := filepath.Ext(name)
 
 		s.counts[ext]++
+		isMedia := false
 		if isImage(ext) {
 			s.images++
+			isMedia = true
 		} else if isVideo(ext) {
 			s.videos++
+			isMedia = true
 		} else if isGif(ext) {
 			s.gifs++
+			isMedia = true
 		} else if isJson(ext) {
 			if filepath.Base(name) == "metadata.json" {
 				s.albums++
 			} else {
 				s.json++
+			}
+		}
+
+		if isMedia {
+			s.mediaFiles = append(s.mediaFiles, path)
+			if matchPath, found := match(path); found {
+				s.matchedJsonMap[path] = matchPath
 			}
 		}
 	}
@@ -85,6 +100,19 @@ func (s *scanner) printSummary() {
 	fmt.Fprintf(t, "GIFs:\t%d\n", s.gifs)
 	fmt.Fprintf(t, "Total Media:\t%d\n", s.totalMedia())
 	fmt.Fprintf(t, "Total JSON:\t%d\n", s.json)
+	t.Flush()
+
+	fmt.Println("\nMatches:")
+	fmt.Println("--------")
+	matchCount := len(s.matchedJsonMap)
+	mismatchCount := len(s.mediaFiles) - matchCount
+	percentMatch := 0.0
+	if len(s.mediaFiles) > 0 {
+		percentMatch = (float64(matchCount) / float64(len(s.mediaFiles))) * 100
+	}
+	fmt.Fprintf(t, "Media Files with JSON Matches:\t%d\n", matchCount)
+	fmt.Fprintf(t, "Media Files without JSON Matches:\t%d\n", mismatchCount)
+	fmt.Fprintf(t, "Match Percentage:\t%.2f%%\n", percentMatch)
 	t.Flush()
 }
 
