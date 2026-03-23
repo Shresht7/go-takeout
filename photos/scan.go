@@ -38,13 +38,12 @@ func Scan(arguments []string) {
 		fmt.Printf("Error scanning directory: %v\n", err)
 	}
 
-	fmt.Printf("File type counts in %s:\n", args.inputDir)
-	for ext, count := range scanner.counts {
-		fmt.Printf("%s: %d\n", ext, count)
-	}
+	fmt.Printf("Scan: %s\n\n", args.inputDir)
+
+	scanner.printCounts()
 
 	fmt.Println() // Empty line separator
 
 	// Print summary of results
-	scanner.summary()
+	scanner.printSummary()
 }
