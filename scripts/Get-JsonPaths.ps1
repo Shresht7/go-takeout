@@ -2,13 +2,13 @@
 .SYNOPSIS
     Extracts all unique JSON paths from the JSON files in a specified folder.
 .DESCRIPTION
-    This script recursively searches through a specified folder for JSON files (default filter is "*.supplemental-metadata.json"),
+    This script recursively searches through a specified folder for JSON files (default filter is "*.json"),
     parses them, and extracts all unique JSON paths in dot notation.
 .PARAMETER FolderPath
     The path to the folder containing the JSON files (e.g. the Google Takeout folder).
     This parameter is mandatory and must point to a valid directory.
 .PARAMETER Filter
-    The filter to apply when searching for JSON files. The default value is "*.supplemental-metadata.json",
+    The filter to apply when searching for JSON files. The default value is "*.json",
     You can change this filter if the JSON files have a different naming pattern.
 .EXAMPLE
     Get-JsonPaths.ps1 -FolderPath "C:\Users\YourName\Downloads\Takeout\Google Photos"
@@ -25,8 +25,11 @@ Param (
     [ValidateScript({ Test-Path $_ -PathType Container })]
     [string] $FolderPath,
 
-    # The filter to apply when searching for JSON files (default is "*.supplemental-metadata.json")
-    [string] $Filter = "*.supplemental-metadata.json"
+    # The filter to apply when searching for JSON files (default is "*.json")
+    [string] $Filter = "*.json",
+
+    # The files or patterns to exclude when searching for JSON files
+    [string[]] $Exclude = @()
 )
 
 # Helper function to recursively extract JSON paths from an object and its nested properties and arrays
@@ -47,7 +50,7 @@ function Get-JsonPaths($Object, $Prefix = "") {
 }
 
 # Recursively search for JSON files in the specified folder, parse them, and extract unique JSON paths
-Get-ChildItem -Path $FolderPath -Recurse -Filter $Filter
+Get-ChildItem -Path $FolderPath -Recurse -Filter $Filter -Exclude $Exclude
 | ForEach-Object {
     try {
         $Json = Get-Content -Path $_.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
