@@ -61,8 +61,8 @@ func parse(arguments []string) args {
 	}
 
 	// The first non-flag argument is treated as the subcommand
-	if flagSet.NArg() > 0 {
-		a.subcommand = flagSet.Arg(0)
+	if flagSet.NArg() > 1 {
+		a.subcommand = flagSet.Arg(1)
 	}
 
 	// If no subcommand is provided, show the help message and exit
