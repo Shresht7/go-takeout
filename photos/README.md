@@ -23,6 +23,22 @@ Google Photos/
 │   └── ...
 ```
 
+### Pattern Matches
+
+> [!CAUTION]
+> Multiple photos can match to the same JSON file. For example:
+> - Edited versions of photos (e.g. `IMAGENAME-edited.EXTENSION`) still match to the original JSON file (e.g. `IMAGENAME.EXTENSION.supplemental-metadata.json`).
+> - The paranthesis in the (duplicate) files is moved to the end, just before the final extension. For example, `IMAGENAME(1).EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata(1).json`.
+> - If the filename is too long, it get's truncated in the JSON file starting with the "supplemental-metadata" part. For example, `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION` -> `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION.supple.json`. (The total seems to be 51 characters including the final extension). This can cut into the original filename if needed.
+    
+- `IMAGENAME.EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata.json`
+- `IMAGENAME-edited.EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata.json`
+- `IMAGENAME(1).EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata(1).json`
+- `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION` -> `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION.supple.json`
+
+> [!NOTE]
+> Some manual intervention may still be required.
+
 ### Image Metadata JSON
 
 > [!TIP]
@@ -99,3 +115,9 @@ The `metadata.json` file in each album folder contains:
       - `description`:
       - `latitudeE7`:
       - `longitudeE7`:
+
+---
+
+## Reference
+
+- https://github.com/m1rkwood/google-photos-takeout-scripts
