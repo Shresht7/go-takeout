@@ -61,35 +61,6 @@ type scanner struct {
 	albums int
 }
 
-func contains(s []string, target string) bool {
-	for _, item := range s {
-		if strings.EqualFold(item, target) {
-			return true
-		}
-	}
-	return false
-}
-
-func isImage(ext string) bool {
-	extensions := []string{".jpg", ".jpeg", ".png", ".heic", ".webp"}
-	return contains(extensions, ext)
-}
-
-func isVideo(ext string) bool {
-	extensions := []string{".mp4", ".mov", ".avi", ".mkv"}
-	return contains(extensions, ext)
-}
-
-func isGif(ext string) bool {
-	extensions := []string{".gif"}
-	return contains(extensions, ext)
-}
-
-func isJson(ext string) bool {
-	extensions := []string{".json"}
-	return contains(extensions, ext)
-}
-
 func newScanner() *scanner {
 	return &scanner{
 		counts: make(map[string]int),
@@ -121,4 +92,42 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 	}
 
 	return nil
+}
+
+// ----------------
+// HELPER FUNCTIONS
+// ----------------
+
+// contains checks if a slice of strings contains a target string, ignoring case.
+func contains(haystack []string, needle string) bool {
+	for _, item := range haystack {
+		if strings.EqualFold(item, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+// isImage checks if a file extension corresponds to an image format.
+func isImage(ext string) bool {
+	extensions := []string{".jpg", ".jpeg", ".png", ".heic", ".webp"}
+	return contains(extensions, ext)
+}
+
+// isVideo checks if a file extension corresponds to a video format.
+func isVideo(ext string) bool {
+	extensions := []string{".mp4", ".mov", ".avi", ".mkv"}
+	return contains(extensions, ext)
+}
+
+// isGif checks if a file extension corresponds to a GIF format.
+func isGif(ext string) bool {
+	extensions := []string{".gif"}
+	return contains(extensions, ext)
+}
+
+// isJson checks if a file extension corresponds to a JSON format.
+func isJson(ext string) bool {
+	extensions := []string{".json"}
+	return contains(extensions, ext)
 }
