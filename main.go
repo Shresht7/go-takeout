@@ -19,6 +19,10 @@ func main() {
 	switch strings.ToLower(args.subcommand) {
 	case "photo", "photos":
 		cmd.RunPhotos(os.Args[2:])
+	case "help", "--help", "-h":
+		showHelp()
+	case "version", "--version", "-v":
+		showVersion()
 	default:
 		fmt.Printf("Unknown subcommand: %s\n", args.subcommand)
 		os.Exit(1)
@@ -77,14 +81,16 @@ func parse(arguments []string) args {
 // Displays the help message for the go-takeout command-line utility,
 func showHelp() {
 	fmt.Println("Usage: go-takeout <subcommand> [options]")
+	fmt.Println()
 	fmt.Println("Subcommands:")
-	fmt.Println("  photos   Process Google Takeout Photos data")
+	fmt.Println("  photos   	Process Google Takeout Photos data")
+	fmt.Println()
 	fmt.Println("Options:")
-	fmt.Println("  -help    Show this help message")
-	fmt.Println("  -version Show version information")
+	fmt.Println("  --help   	Show this help message")
+	fmt.Println("  --version	Show version information")
 }
 
 // Displays the version information for the go-takeout command-line utility.
 func showVersion() {
-	fmt.Println("go-takeout version", version)
+	fmt.Println(version)
 }
