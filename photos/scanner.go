@@ -124,6 +124,8 @@ func (s *scanner) printSummary() {
 				fmt.Printf("- %s\n", mediaPath)
 			}
 		}
+	} else {
+		fmt.Println("\nAll files accounted for!")
 	}
 }
 
