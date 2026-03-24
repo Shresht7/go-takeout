@@ -27,11 +27,11 @@ func deriveMetadataJsonPath(mediaPath string) string {
 	jsonName := name + ext + ".supplemental-metadata"
 
 	// Truncate the JSON filename to 51 characters if it exceeds that length
-	lenReduction := len(".json") + len(duplicateMarker)
+	lenReduction := len(".json")
 	if len(jsonName) > 51-lenReduction {
 		jsonName = jsonName[:51-lenReduction]
 	}
-	jsonName += duplicateMarker + ".json" // re-add the duplicate marker and .json extension
+	jsonName += duplicateMarker + ".json" // Add the duplicate marker and .json extension
 
 	// Construct the full path to the expected JSON file
 	jsonPath := filepath.Join(dir, jsonName)
