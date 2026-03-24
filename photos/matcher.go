@@ -12,7 +12,7 @@ func deriveMetadataJsonPath(mediaPath string) string {
 
 	// Check for duplicate markers like (1), (2), etc.
 	var duplicateMarker string
-	if idx := len(name) - 3; idx > 0 && name[idx] == '(' && name[len(name)-1] == ')' {
+	if idx := len(name) - 3; idx > 1 && name[idx] == '(' && name[len(name)-1] == ')' && name[idx-1] != ' ' {
 		duplicateMarker = name[idx:]
 		name = name[:idx]
 	}
