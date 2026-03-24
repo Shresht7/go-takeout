@@ -33,9 +33,10 @@ func Scan(arguments []string) {
 	args := parse(arguments)
 
 	scanner := newScanner()
-
-	if err := filepath.WalkDir(args.inputDir, scanner.scanDir); err != nil {
+	err := scanner.scan(args.inputDir)
+	if err != nil {
 		fmt.Printf("Error scanning directory: %v\n", err)
+		return
 	}
 
 	fmt.Printf("Scan: %s\n\n", args.inputDir)

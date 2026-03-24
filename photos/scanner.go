@@ -33,6 +33,10 @@ func newScanner() *scanner {
 	}
 }
 
+func (s *scanner) scan(inputDir string) error {
+	return filepath.WalkDir(inputDir, s.scanDir)
+}
+
 func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 	if err != nil {
 		return err
