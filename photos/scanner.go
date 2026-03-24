@@ -63,8 +63,10 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 
 		if isMedia {
 			s.mediaFiles = append(s.mediaFiles, path)
-			if matchPath, found := match(path); found {
-				s.matchedJsonMap[path] = matchPath
+			if matchPath := deriveMetadataJsonPath(path); matchPath != "" {
+				if _, err := os.Stat(matchPath); err == nil {
+					s.matchedJsonMap[path] = matchPath
+				}
 			}
 		}
 	}

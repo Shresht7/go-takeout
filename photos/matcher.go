@@ -1,45 +1,30 @@
 package photos
 
 import (
-	"os"
 	"path/filepath"
-	"strings"
 )
 
-func match(mediaPath string) (string, bool) {
+func deriveMetadataJsonPath(mediaPath string) string {
 	dir := filepath.Dir(mediaPath)
 	base := filepath.Base(mediaPath)
+	ext := filepath.Ext(base)
+	name := base[:len(base)-len(ext)]
 
-	// Generate candidate JSON names based on the media file name
-	candidates := generateCandidates(base)
-
-	for _, candidate := range candidates {
-		// Direct Match: name.ext -> name.ext.supplemental-metadata.json
-		directMatch := filepath.Join(dir, candidate+".supplemental-metadata.json")
-		if _, err := os.Stat(directMatch); err == nil {
-			return directMatch, true
-		}
-
-		// TODO: Handle duplicate suffixes like (1), (2), etc.
+	// Check for duplicate markers like (1), (2), etc.
+	var duplicateMarker string
+	if idx := len(name) - 3; idx > 0 && name[idx] == '(' && name[len(name)-1] == ')' {
+		duplicateMarker = name[idx:]
+		name = name[:idx]
 	}
 
-	return "", false
-}
-
-func generateCandidates(baseName string) []string {
-	var candidates []string
-
-	// The original base name
-	candidates = append(candidates, baseName)
-
-	// Handle -edited suffix
-	baseNameWithoutExtension := strings.TrimSuffix(baseName, filepath.Ext(baseName))
-	extension := filepath.Ext(baseName)
-	if strings.HasSuffix(baseNameWithoutExtension, "-edited") {
-		editedLen := len("-edited")
-		actualName := baseNameWithoutExtension[:len(baseNameWithoutExtension)-editedLen] + extension
-		candidates = append(candidates, actualName)
+	// Remove any "-edited" suffix from the name
+	if len(name) > 7 && name[len(name)-7:] == "-edited" {
+		name = name[:len(name)-7]
 	}
 
-	return candidates
+	// Construct the expected JSON filename
+	jsonName := name + ext + ".supplemental-metadata" + duplicateMarker + ".json"
+	jsonPath := filepath.Join(dir, jsonName)
+
+	return jsonPath
 }
