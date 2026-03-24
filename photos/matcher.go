@@ -1,6 +1,7 @@
 package photos
 
 import (
+	"fmt"
 	"path/filepath"
 )
 
@@ -35,4 +36,13 @@ func deriveMetadataJsonPath(mediaPath string) string {
 	// Construct the full path to the expected JSON file
 	jsonPath := filepath.Join(dir, jsonName)
 	return jsonPath
+}
+
+func Expect(mediaPath string) {
+	expectedJsonPath := deriveMetadataJsonPath(mediaPath)
+	if expectedJsonPath == "" {
+		fmt.Println("Could not derive expected JSON path for media file:", mediaPath)
+		return
+	}
+	fmt.Printf("%s -> %s\n", mediaPath, expectedJsonPath)
 }

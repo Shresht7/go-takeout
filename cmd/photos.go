@@ -17,6 +17,8 @@ func RunPhotos(arguments []string) {
 	switch subcommand {
 	case "scan":
 		photos.Scan(arguments[1:])
+	case "json", "expect":
+		photos.Expect(arguments[1])
 	default:
 		fmt.Printf("Unknown subcommand: %s\n", subcommand)
 		fmt.Println("Use --help for more information")
