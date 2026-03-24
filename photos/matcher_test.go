@@ -1,6 +1,9 @@
 package photos
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestDeriveMetadataJsonPath(t *testing.T) {
 	testCases := []struct {
@@ -28,16 +31,32 @@ func TestDeriveMetadataJsonPath(t *testing.T) {
 			json:  "photo.jpg.supplemental-metadata(1).json",
 		},
 		{
-			media: "takeout/album/photo.jpg",
-			json:  "takeout/album/photo.jpg.supplemental-metadata.json",
+			media: "photo-long-name-over-limit.jpg",
+			json:  "photo-long-name-over-limit.jpg.supplemental-me.json",
 		},
 		{
-			media: "takeout/album/photo-edited.jpg",
-			json:  "takeout/album/photo.jpg.supplemental-metadata.json",
+			media: "photo-long-name-over-limit-edited.jpg",
+			json:  "photo-long-name-over-limit.jpg.supplemental-me.json",
 		},
 		{
-			media: "takeout/album/photo-edited(3).jpg",
-			json:  "takeout/album/photo.jpg.supplemental-metadata(3).json",
+			media: "photo-long-name-over-limit(1).jpg",
+			json:  "photo-long-name-over-limit.jpg.supplemental(1).json",
+		},
+		{
+			media: "photo-very-long-name-that-exceeds-limit.jpg",
+			json:  "photo-very-long-name-that-exceeds-limit.jpg.su.json",
+		},
+		{
+			media: filepath.Join("takeout", "album", "photo.jpg"),
+			json:  filepath.Join("takeout", "album", "photo.jpg.supplemental-metadata.json"),
+		},
+		{
+			media: filepath.Join("takeout", "album", "photo-edited.jpg"),
+			json:  filepath.Join("takeout", "album", "photo.jpg.supplemental-metadata.json"),
+		},
+		{
+			media: filepath.Join("takeout", "album", "photo-edited(3).jpg"),
+			json:  filepath.Join("takeout", "album", "photo.jpg.supplemental-metadata(3).json"),
 		},
 	}
 
