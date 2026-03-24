@@ -9,18 +9,33 @@ import (
 // RunPhotos is the entry point for the "photos" subcommand.
 // It parses the subcommand arguments and dispatches to the appropriate function in the photos package.
 func RunPhotos(arguments []string) {
+	// Determine the subcommand to execute based on the first argument
 	subcommand := arguments[0]
 	if subcommand == "" {
-		subcommand = "scan"
+		subcommand = "scan" // Default to "scan" if no subcommand is provided
 	}
 
+	// Dispatch to the appropriate function in the photos package based on the subcommand
 	switch subcommand {
 	case "scan":
 		photos.Scan(arguments[1:])
 	case "json", "expect":
 		photos.Expect(arguments[1])
+	case "help", "--help", "-h":
+		showHelp()
 	default:
 		fmt.Printf("Unknown subcommand: %s\n", subcommand)
 		fmt.Println("Use --help for more information")
 	}
+}
+
+func showHelp() {
+	fmt.Println("Usage: go-takeout photos <subcommand> [options]")
+	fmt.Println()
+	fmt.Println("Subcommands:")
+	fmt.Println("  scan    Scan the specified directory")
+	fmt.Println("  expect  Show expected JSON metadata filepath for a given media file")
+	fmt.Println()
+	fmt.Println("Options:")
+	fmt.Println("  --help, -h    Show this help message")
 }
