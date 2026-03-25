@@ -1,6 +1,6 @@
 # `go-takeout`
 
-Command-line utilities for Google Takeout data.
+Command-line utilities to help users manage and process their Google Takeout data more effectively.
 
 ## Photos
 
@@ -13,3 +13,15 @@ To ensure that the takeout data can be properly processed use the `scan` subcomm
 Use the `expect` subcommand to see what the tool expects the json metadata filename to be for a given photo file, which can be helpful for troubleshooting any unmatched files or metadata.
 
 See `go-takeout photos --help` or the [photos documentation](./photos/README.md) for more details.
+
+## Thanks and Attribution
+
+Thanks to Google for providing the Google Takeout service, which allows users to export their data from various Google services. 
+
+Thanks to exiftool for providing a powerful and flexible tool for reading and writing metadata in image files, which is used by this project to process the photos data.
+
+---
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for more details.
