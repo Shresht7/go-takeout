@@ -50,6 +50,14 @@ func CopyFile(src, dest string) error {
 	if err != nil {
 		return fmt.Errorf("error copying file: %w", err)
 	}
+	// Preserve the modification time from the source file on the destination.
+	if stat, serr := os.Stat(src); serr == nil {
+		modTime := stat.ModTime()
+		// Use the same timestamp for access and modification times.
+		if err := os.Chtimes(dest, modTime, modTime); err != nil {
+			return fmt.Errorf("error setting destination times: %w", err)
+		}
+	}
 	return nil
 }
 
