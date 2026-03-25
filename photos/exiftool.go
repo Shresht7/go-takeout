@@ -62,6 +62,19 @@ func buildExifArgs(metadata ImageMetadata) []string {
 	return args
 }
 
+// runExifTool executes the exiftool command with the specified arguments to update the metadata of the media file at destPath.
+func runExifTool(destPath string, tagArgs []string) error {
+	args := append([]string{"-overwrite_original"}, tagArgs...)
+	args = append(args, destPath)
+
+	cmd := exec.Command("exiftool", args...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("exiftool error: %v, output: %s", err, string(output))
+	}
+	return nil
+}
+
 func latRef(latitude float64) string {
 	if latitude >= 0 {
 		return "N"
