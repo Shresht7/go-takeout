@@ -10,7 +10,7 @@ import (
 	"github.com/Shresht7/go-takeout/helpers"
 )
 
-type scanner struct {
+type Scanner struct {
 	counts         map[string]int
 	images         int
 	videos         int
@@ -22,8 +22,8 @@ type scanner struct {
 	albumPaths     []string
 }
 
-func newScanner() *scanner {
-	return &scanner{
+func newScanner() *Scanner {
+	return &Scanner{
 		counts:         make(map[string]int),
 		images:         0,
 		videos:         0,
@@ -36,11 +36,11 @@ func newScanner() *scanner {
 	}
 }
 
-func (s *scanner) scan(inputDir string) error {
+func (s *Scanner) scan(inputDir string) error {
 	return filepath.WalkDir(inputDir, s.scanDir)
 }
 
-func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
+func (s *Scanner) scanDir(path string, d fs.DirEntry, err error) error {
 	if err != nil {
 		return err
 	}
@@ -83,13 +83,13 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 }
 
 // totalMedia returns the total count of media files (images, videos, and GIFs) found during the scan.
-func (s *scanner) totalMedia() int {
+func (s *Scanner) totalMedia() int {
 	return s.images + s.videos + s.gifs
 }
 
 // printSummary prints a summary of the scanned media files in a tabular format,
 // including total counts for albums, images, videos, GIFs, media, and JSON files.
-func (s *scanner) printSummary() {
+func (s *Scanner) printSummary() {
 	t := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(t, "File Type\tCount\n")
 	fmt.Fprintf(t, "---------\t-----\n")
