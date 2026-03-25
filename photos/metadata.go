@@ -1,12 +1,13 @@
 package photos
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
+
+	"github.com/Shresht7/go-takeout/helpers"
 )
 
 // --------------
@@ -269,7 +270,7 @@ func GetMetadata(arguments []string) {
 	baseName := filepath.Base(file)
 	if baseName == "metadata.json" {
 		var albumMetadata AlbumMetadata
-		err := readJsonFile(file, &albumMetadata)
+		err := helpers.ReadJsonFile(file, &albumMetadata)
 		if err != nil {
 			fmt.Printf("Error reading album metadata: %v\n", err)
 			return
@@ -277,23 +278,11 @@ func GetMetadata(arguments []string) {
 		fmt.Println(albumMetadata.String())
 	} else {
 		var imageMetadata ImageMetadata
-		err := readJsonFile(file, &imageMetadata)
+		err := helpers.ReadJsonFile(file, &imageMetadata)
 		if err != nil {
 			fmt.Printf("Error reading image metadata: %v\n", err)
 			return
 		}
 		fmt.Println(imageMetadata.String())
 	}
-}
-
-func readJsonFile(filePath string, v any) error {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return fmt.Errorf("error reading file: %w", err)
-	}
-	err = json.Unmarshal(data, v)
-	if err != nil {
-		return fmt.Errorf("error unmarshaling JSON: %w", err)
-	}
-	return nil
 }

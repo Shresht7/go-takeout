@@ -5,8 +5,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"text/tabwriter"
+
+	"github.com/Shresht7/go-takeout/helpers"
 )
 
 type scanner struct {
@@ -83,11 +84,6 @@ func (s *scanner) totalMedia() int {
 	return s.images + s.videos + s.gifs
 }
 
-// printCounts prints the counts of each file type found during the scan in a readable format.
-func (s *scanner) printCounts() {
-
-}
-
 // printSummary prints a summary of the scanned media files in a tabular format,
 // including total counts for albums, images, videos, GIFs, media, and JSON files.
 func (s *scanner) printSummary() {
@@ -138,36 +134,26 @@ func (s *scanner) printSummary() {
 // HELPER FUNCTIONS
 // ----------------
 
-// contains checks if a slice of strings contains a target string, ignoring case.
-func contains(haystack []string, needle string) bool {
-	for _, item := range haystack {
-		if strings.EqualFold(item, needle) {
-			return true
-		}
-	}
-	return false
-}
-
 // isImage checks if a file extension corresponds to an image format.
 func isImage(ext string) bool {
 	extensions := []string{".jpg", ".jpeg", ".png", ".heic", ".webp"}
-	return contains(extensions, ext)
+	return helpers.Contains(extensions, ext)
 }
 
 // isVideo checks if a file extension corresponds to a video format.
 func isVideo(ext string) bool {
 	extensions := []string{".mp4", ".mov", ".avi", ".mkv"}
-	return contains(extensions, ext)
+	return helpers.Contains(extensions, ext)
 }
 
 // isGif checks if a file extension corresponds to a GIF format.
 func isGif(ext string) bool {
 	extensions := []string{".gif"}
-	return contains(extensions, ext)
+	return helpers.Contains(extensions, ext)
 }
 
 // isJson checks if a file extension corresponds to a JSON format.
 func isJson(ext string) bool {
 	extensions := []string{".json"}
-	return contains(extensions, ext)
+	return helpers.Contains(extensions, ext)
 }
