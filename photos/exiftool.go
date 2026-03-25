@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -83,7 +84,7 @@ func readExistingTags(path string) (ExistingTags, error) {
 	return tags[0], nil
 }
 
-func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
+func buildExifArgs(path string, metadata ImageMetadata, existing ExistingTags) []string {
 	var args []string
 
 	// Title
@@ -100,18 +101,6 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 		if description != "" {
 			args = append(args, fmt.Sprintf("-Description=%s", description))
 		}
-	}
-
-	// Taken Timestamp: use `photoTakenTime.timestamp` if available
-	if isUnsetDate(existing.DateTimeOriginal) && metadata.PhotoTakenTime.Timestamp > 0 {
-		timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
-		args = append(args, fmt.Sprintf("-DateTimeOriginal=%s", timestamp.Format("2006:01:02 15:04:05")))
-	}
-
-	// Creation Timestamp: use `creationTime.timestamp` if available
-	if isUnsetDate(existing.CreateDate) && metadata.CreationTime.Timestamp > 0 {
-		timestamp := time.Unix(metadata.CreationTime.Timestamp, 0).UTC()
-		args = append(args, fmt.Sprintf("-CreateDate=%s", timestamp.Format("2006:01:02 15:04:05")))
 	}
 
 	// Geolocation: use `geoDataExif` or `geoData`'s `latitude` and `longitude` if available,
@@ -132,15 +121,6 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 			args = append(args, fmt.Sprintf("-GPSAltitude=%f", geo.Altitude))
 		}
 
-		// Add GPSTimeStamp and GPSDateTime based on the taken timestamp if available
-		if isUnsetTime(existing.GPSTimeStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
-			timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
-			args = append(args, fmt.Sprintf("-GPSTimeStamp=%s", timestamp.Format("15:04:05")))
-		}
-		if isUnsetDate(existing.GPSDateStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
-			timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
-			args = append(args, fmt.Sprintf("-GPSDateStamp=%s", timestamp.Format("2006:01:02")))
-		}
 		// Add GPSLatitudeRef and GPSLongitudeRef based on the sign of latitude and longitude
 		if existing.GPSLatitudeRef == "" {
 			args = append(args, fmt.Sprintf("-GPSLatitudeRef=%s", latRef(geo.Latitude)))
@@ -150,7 +130,7 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 		}
 	}
 
-	// People: add `PersonInImage` entrires if not already present
+	// People: add `PersonInImage` entries if not already present
 	if len(metadata.People) > 0 {
 		existingPeople := []string{}
 		for _, person := range existing.PersonInImage {
@@ -168,12 +148,53 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 		}
 	}
 
+	// Handle Timestamps (Images vs Videos)
+	ext := filepath.Ext(path)
+	if isVideo(ext) {
+		// Video Timestamps: QuickTime standard expects UTC for CreateDate and ModifyDate
+		if isUnsetDate(existing.CreateDate) && metadata.PhotoTakenTime.Timestamp > 0 {
+			timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
+			args = append(args, fmt.Sprintf("-CreateDate=%s", timestamp.Format("2006:01:02 15:04:05")))
+			args = append(args, fmt.Sprintf("-ModifyDate=%s", timestamp.Format("2006:01:02 15:04:05")))
+		}
+	} else {
+		// Image Timestamps
+		if isUnsetDate(existing.DateTimeOriginal) && metadata.PhotoTakenTime.Timestamp > 0 {
+			timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
+			args = append(args, fmt.Sprintf("-DateTimeOriginal=%s", timestamp.Format("2006:01:02 15:04:05")))
+		}
+		if isUnsetDate(existing.CreateDate) && metadata.CreationTime.Timestamp > 0 {
+			timestamp := time.Unix(metadata.CreationTime.Timestamp, 0).UTC()
+			args = append(args, fmt.Sprintf("-CreateDate=%s", timestamp.Format("2006:01:02 15:04:05")))
+		}
+
+		// Add GPS specific time tags for images
+		if !geo.IsZero() {
+			if isUnsetTime(existing.GPSTimeStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
+				timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
+				args = append(args, fmt.Sprintf("-GPSTimeStamp=%s", timestamp.Format("15:04:05")))
+			}
+			if isUnsetDate(existing.GPSDateStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
+				timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
+				args = append(args, fmt.Sprintf("-GPSDateStamp=%s", timestamp.Format("2006:01:02")))
+			}
+		}
+	}
+
 	return args
 }
 
 // runExifTool executes the exiftool command with the specified arguments to update the metadata of the media file at destPath.
 func runExifTool(destPath string, tagArgs []string) error {
-	args := append([]string{"-overwrite_original"}, tagArgs...)
+	ext := filepath.Ext(destPath)
+	args := []string{"-overwrite_original"}
+
+	// Use QuickTimeUTC for videos to ensure correct timezone handling
+	if isVideo(ext) {
+		args = append(args, "-api", "QuickTimeUTC")
+	}
+
+	args = append(args, tagArgs...)
 	args = append(args, destPath)
 
 	cmd := exec.Command("exiftool", args...)

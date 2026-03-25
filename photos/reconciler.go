@@ -43,7 +43,7 @@ func (r *Reconciler) plan(mediaPath, jsonPath string) (metadata ImageMetadata, e
 	}
 
 	// Build the exiftool arguments for the metadata changes needed
-	changes = buildExifArgs(metadata, existing)
+	changes = buildExifArgs(mediaPath, metadata, existing)
 	return metadata, existing, changes, nil
 }
 
