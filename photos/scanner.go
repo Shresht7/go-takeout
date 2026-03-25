@@ -127,13 +127,21 @@ func (s *Scanner) printSummary() {
 	fmt.Fprintf(t, "Media Files without JSON Matches:\t%d\n", mismatchCount)
 	fmt.Fprintf(t, "Match Percentage:\t%.2f%%\n", percentMatch)
 	t.Flush()
-
 	if mismatchCount > 0 {
 		fmt.Println("\nFailed to find JSON metadata file for:")
+		// Limit output to reasonable length by default so the summary stays readable.
+		limit := 20
+		printed := 0
 		for _, mediaPath := range s.mediaFiles {
 			if _, matched := s.matchedJsonMap[mediaPath]; !matched {
-				fmt.Printf("- %s\n", mediaPath)
+				if printed < limit {
+					fmt.Printf("- %s\n", mediaPath)
+				}
+				printed++
 			}
+		}
+		if printed > limit {
+			fmt.Printf("... and %d more\n", printed-limit)
 		}
 	} else {
 		fmt.Println("\nAll files accounted for!")
