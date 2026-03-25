@@ -3,6 +3,7 @@ package photos
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/Shresht7/go-takeout/helpers"
@@ -104,4 +105,27 @@ func (r *Reconciler) copyAlbum(albumPath string) error {
 	fmt.Printf("[INFO] Successfully copied album metadata to %s\n", destAlbumPath)
 	atomic.AddInt32(&r.applied, 1)
 	return nil
+}
+
+type job struct {
+	mediaPath string
+	jsonPath  string
+	albumPath string
+	isAlbum   bool
+}
+
+// Worker processes jobs from the jobs channel until it is closed, applying metadata changes or copying album metadata as needed.
+func (r *Reconciler) worker(jobs <-chan job, wg *sync.WaitGroup) {
+	defer wg.Done()
+	for job := range jobs {
+		var err error
+		if job.isAlbum {
+			err = r.copyAlbum(job.albumPath)
+		} else {
+			err = r.reconcileFile(job.mediaPath, job.jsonPath)
+		}
+		if err != nil {
+			fmt.Printf("%v\n", err)
+		}
+	}
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sync"
 )
 
 // Command-line arguments for the reconcile subcommand
@@ -71,19 +73,28 @@ func Reconcile(arguments []string) {
 		simulate:  args.simulate,
 	}
 
+	numWorkers := runtime.NumCPU() // Use the number of CPU cores for concurrent processing
+	jobs := make(chan job, 100)    // Buffered channel to hold reconciliation jobs
+	var wg sync.WaitGroup
+
+	for range numWorkers {
+		wg.Add(1)
+		go reconciler.worker(jobs, &wg)
+	}
+
 	// Reconcile each media file with its corresponding JSON metadata file
 	for mediaPath, jsonPath := range scanner.matchedJsonMap {
-		if err := reconciler.reconcileFile(mediaPath, jsonPath); err != nil {
-			fmt.Printf("%v\n", err)
-		}
+		jobs <- job{mediaPath: mediaPath, jsonPath: jsonPath, isAlbum: false}
 	}
 
 	// Copy album metadata.json files
 	for _, albumPath := range scanner.albumPaths {
-		if err := reconciler.copyAlbum(albumPath); err != nil {
-			fmt.Printf("%v\n", err)
-		}
+		jobs <- job{albumPath: albumPath, isAlbum: true}
 	}
+
+	// Close the jobs channel and wait for all workers to finish
+	close(jobs)
+	wg.Wait()
 
 	fmt.Printf("\nReconciliation complete. Applied: %d, Skipped: %d, Failed: %d\n", reconciler.applied, reconciler.skipped, reconciler.failed)
 }
