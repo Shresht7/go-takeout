@@ -155,6 +155,27 @@ func isUnsetTime(timeStr string) bool {
 	return timeStr == "" || timeStr == "00:00:00" || timeStr == "0000:00:00"
 }
 
+// sanitizeExifString cleans a string to ensure it is safe for use as an EXIF tag value
+// by removing or replacing characters that could cause issues with exiftool or the underlying file system. This includes trimming whitespace, replacing newlines with spaces, and removing any embedded NUL characters.
+func sanitizeExifString(s string) string {
+	if s == "" {
+		return s
+	}
+
+	// Replace newlines and carriage returns with spaces
+	s = strings.ReplaceAll(s, "\n", "")
+	s = strings.ReplaceAll(s, "\r", "")
+	s = strings.ReplaceAll(s, "\r\n", "")
+
+	// Replace any embedded NULs
+	s = strings.ReplaceAll(s, "\x00", "")
+
+	// Trim any leading/trailing whitespaces
+	s = strings.TrimSpace(s)
+
+	return s
+}
+
 // StringArray unmarshals either a single JSON string or an array of JSON strings
 type StringArray []string
 

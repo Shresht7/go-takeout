@@ -85,3 +85,25 @@ func Test_isUnsetTime(t *testing.T) {
 		})
 	}
 }
+
+func Test_sanitizeExifString(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"string with null byte", "Hello\x00World", "HelloWorld"},
+		{"string with multiple null bytes", "Hello\x00\x00World", "HelloWorld"},
+		{"string without null bytes", "Hello World", "Hello World"},
+		{"empty string", "", ""},
+		{"string with newlines", "Hello\nWorld!", "HelloWorld!"},
+		{"string with trailing whitespace", "  Hello World!  ", "Hello World!"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := sanitizeExifString(tt.input); got != tt.want {
+				t.Errorf("sanitizeExifString() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
