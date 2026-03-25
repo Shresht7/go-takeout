@@ -70,20 +70,39 @@ func Reconcile(arguments []string) {
 		os.Exit(1)
 	}
 
-	totalJobs := len(scanner.matchedJsonMap) + len(scanner.albumPaths)
-	bar := progressbar.Default(int64(totalJobs))
-
 	// Create a Reconciler instance to keep track of the reconciliation process
 	reconciler := Reconciler{
 		inputDir:  args.inputDir,
 		outputDir: args.outputDir,
 		simulate:  args.simulate,
-		bar:       bar,
 	}
+
+	if args.simulate {
+		// SIMULATION MODE: Sequential execution with detailed logging
+		for mediaPath, jsonPath := range scanner.matchedJsonMap {
+			if err := reconciler.SimulateFile(mediaPath, jsonPath); err != nil {
+				reconciler.addError(err)
+			}
+		}
+
+		for _, albumPath := range scanner.albumPaths {
+			if err := reconciler.SimulateAlbum(albumPath); err != nil {
+				reconciler.addError(err)
+			}
+		}
+
+		return // Exit after simulation mode, since we don't want to proceed to actual reconciliation
+	}
+
+	// EXECUTION MODE: Concurrent worker pool with progress bar
+	totalJobs := len(scanner.matchedJsonMap) + len(scanner.albumPaths)
+	bar := progressbar.Default(int64(totalJobs))
+	reconciler.bar = bar
 
 	jobs := make(chan job, 100) // Buffered channel to hold reconciliation jobs
 	var wg sync.WaitGroup
 
+	// Start worker goroutines
 	for range args.workers {
 		wg.Add(1)
 		go reconciler.worker(jobs, &wg)
@@ -103,8 +122,9 @@ func Reconcile(arguments []string) {
 	close(jobs)
 	wg.Wait()
 
-	fmt.Println() // Print a newline after the progress bar
+	fmt.Println() // Print a newline after the progress bar finishes
 
+	// Print errors at the end (useful for execution mode, also shows if simulation analysis failed)
 	if len(reconciler.errors) > 0 {
 		fmt.Println("\nErrors encountered during reconciliation:")
 		for _, e := range reconciler.errors {
