@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
-
-	"github.com/Shresht7/go-takeout/helpers"
 )
 
 // Command-line arguments for the reconcile subcommand
@@ -69,87 +66,40 @@ func Reconcile(arguments []string) {
 
 	var applied, skipped, failed int
 
+	// Reconcile each media file with its corresponding JSON metadata file
 	for mediaPath, jsonPath := range scanner.matchedJsonMap {
-		var metadata ImageMetadata
-		if err := helpers.ReadJsonFile(jsonPath, &metadata); err != nil {
-			fmt.Printf("[FAIL] Error reading JSON metadata from %s: %v\n", jsonPath, err)
+		if result, err := reconcileFile(mediaPath, jsonPath, args); err != nil {
+			fmt.Printf("%v\n", err)
 			failed++
 			continue
-		}
-
-		existing, err := readExistingTags(mediaPath)
-		if err != nil {
-			fmt.Printf("[FAIL] Error reading existing EXIF tags from %s: %v\n", mediaPath, err)
-			failed++
-			continue
-		}
-
-		changes := buildExifArgs(metadata, existing)
-		if len(changes) == 0 {
-			fmt.Printf("[SKIP] No metadata changes needed for %s\n", mediaPath)
-			skipped++
-			continue
-		}
-
-		if args.simulate {
-			fmt.Printf("[SIMULATE] Would apply metadata changes to: %s\n", mediaPath)
-			for _, change := range changes {
-				parts := strings.SplitN(change, "=", 2)
-				tag := parts[0][1:] // Remove leading '-' from tag name
-				newValue := parts[1]
-				oldValue := existing.Get(tag)
-				fmt.Printf("  %s: '%s' -> '%s'\n", tag, oldValue, newValue)
+		} else {
+			switch result {
+			case processed:
+				applied++
+			case skipped:
+				skipped++
+			case failed:
+				failed++
 			}
-			skipped++
-			continue
 		}
-
-		// Determine output path, mirroring the input directory structure if outputDir is specified
-		destPath, err := helpers.MirrorPath(args.inputDir, args.outputDir, mediaPath)
-		if err != nil {
-			fmt.Printf("[FAIL] Error determining destination path for %s: %v\n", mediaPath, err)
-			failed++
-			continue
-		}
-
-		// Copy the media file to the destination path
-		if err := helpers.CopyFile(mediaPath, destPath); err != nil {
-			fmt.Printf("[FAIL] Error copying file from %s to %s: %v\n", mediaPath, destPath, err)
-			failed++
-			continue
-		}
-
-		// Apply metadata changes using exiftool
-		if err := runExifTool(destPath, changes); err != nil {
-			fmt.Printf("[FAIL] Error applying metadata to %s: %v\n", destPath, err)
-			failed++
-			continue
-		}
-
-		fmt.Printf("[INFO] Successfully applied metadata to %s\n", destPath)
-		applied++
 	}
 
 	// Copy album metadata.json files
 	for _, albumPath := range scanner.albumPaths {
-		destAlbumPath, err := helpers.MirrorPath(args.inputDir, args.outputDir, albumPath)
-		if err != nil {
-			fmt.Printf("[FAIL] Error determining destination path for album metadata %s: %v\n", albumPath, err)
+		if result, err := copyAlbum(albumPath, args); err != nil {
+			fmt.Printf("%v\n", err)
 			failed++
 			continue
+		} else {
+			switch result {
+			case processed:
+				applied++
+			case skipped:
+				skipped++
+			case failed:
+				failed++
+			}
 		}
-		if args.simulate {
-			fmt.Printf("[SIMULATE] Copy album metadata from %s to %s\n", albumPath, destAlbumPath)
-			skipped++
-			continue
-		}
-		if err := helpers.CopyFile(albumPath, destAlbumPath); err != nil {
-			fmt.Printf("[FAIL] Error copying album metadata from %s to %s: %v\n", albumPath, destAlbumPath, err)
-			failed++
-			continue
-		}
-		fmt.Printf("[INFO] Successfully copied album metadata to %s\n", destAlbumPath)
-		applied++
 	}
 
 	fmt.Printf("\nReconciliation complete. Applied: %d, Skipped: %d, Failed: %d\n", applied, skipped, failed)
