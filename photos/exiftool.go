@@ -125,6 +125,11 @@ func runExifTool(destPath string, tagArgs []string) error {
 	return nil
 }
 
+// -------
+// HELPERS
+// -------
+
+// Return the appropriate latitude reference (N/S) based on the sign of the latitude value
 func latRef(latitude float64) string {
 	if latitude >= 0 {
 		return "N"
@@ -132,6 +137,7 @@ func latRef(latitude float64) string {
 	return "S"
 }
 
+// Return the appropriate longitude reference (E/W) based on the sign of the longitude value
 func lonRef(longitude float64) string {
 	if longitude >= 0 {
 		return "E"
