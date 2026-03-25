@@ -26,7 +26,7 @@ func parseReconcile(arguments []string) argsReconcile {
 	fs.BoolVar(&a.force, "force", false, "If set, the program will force the reconciliation process even if there are mismatches.")
 	fs.Parse(arguments)
 
-	if a.outputDir == "" && !a.simulate {
+	if a.outputDir == "" {
 		fmt.Println("Error: --output is required")
 		os.Exit(1)
 	}
