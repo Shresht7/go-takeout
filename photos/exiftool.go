@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -48,23 +49,27 @@ func readExistingTags(path string) (ExistingTags, error) {
 	return tags[0], nil
 }
 
-func buildExifArgs(metadata ImageMetadata) []string {
+func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 	var args []string
 
+	// Title
+	if existing.Title == "" && metadata.Title != "" {
+		args = append(args, fmt.Sprintf("-Title=%s", metadata.Title))
+	}
+
+	// Description
+	if existing.Description == "" && metadata.Description != "" {
+		args = append(args, fmt.Sprintf("-Description=%s", metadata.Description))
+	}
+
 	// Taken Timestamp: use `photoTakenTime.timestamp` if available
-	if metadata.PhotoTakenTime.Timestamp != 0 {
-		t := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
-		// -if `(not $DateTimeOriginal) or ($DateTimeOriginal eq "0000:00:00 00:00:00") or ($DateTimeOriginal gt "1970:01:01 00:00:00")`
-		args = append(args, "-if", `(not $DateTimeOriginal) or ($DateTimeOriginal eq "0000:00:00 00:00:00") or ($DateTimeOriginal gt "1970:01:01 00:00:00")`)
-		// -DateTimeOriginal="2020:01:01 12:00:00"
-		args = append(args, fmt.Sprintf("-DateTimeOriginal=%s", t.Format("2006:01:02 15:04:05")))
+	if isUnsetDate(existing.DateTimeOriginal) && metadata.PhotoTakenTime.Timestamp > 0 {
+		args = append(args, fmt.Sprintf("-DateTimeOriginal=%s", fmtExifTime(metadata.PhotoTakenTime.Timestamp)))
 	}
 
 	// Creation Timestamp: use `creationTime.timestamp` if available
-	if metadata.CreationTime.Timestamp != 0 {
-		t := time.Unix(metadata.CreationTime.Timestamp, 0).UTC()
-		args = append(args, "-if", `(not $CreateDate) or ($CreateDate eq "0000:00:00 00:00:00") or ($CreateDate gt "1970:01:01 00:00:00")`)
-		args = append(args, fmt.Sprintf("-CreateDate=%s", t.Format("2006:01:02 15:04:05")))
+	if isUnsetDate(existing.CreateDate) && metadata.CreationTime.Timestamp > 0 {
+		args = append(args, fmt.Sprintf("-CreateDate=%s", fmtExifTime(metadata.CreationTime.Timestamp)))
 	}
 
 	// Geolocation: use `geoDataExif` or `geoData`'s `latitude` and `longitude` if available, Prefer `geoDataExif` (raw from device) over `geoData` (google-adjusted) if both are available
@@ -74,25 +79,38 @@ func buildExifArgs(metadata ImageMetadata) []string {
 	}
 	if !geo.IsZero() {
 		// Add GPSLatitude, GPSLongitude, and GPSAltitude if they are not already set or are zero
-		args = append(args, "-if", `(not $GPSLatitude) or ($GPSLatitude eq 0)`)
-		args = append(args, fmt.Sprintf("-GPSLatitude=%f", geo.Latitude))
-		args = append(args, "-if", `(not $GPSLongitude) or ($GPSLongitude eq 0)`)
-		args = append(args, fmt.Sprintf("-GPSLongitude=%f", geo.Longitude))
-		args = append(args, "-if", `(not $GPSAltitude) or ($GPSAltitude eq 0)`)
-		args = append(args, fmt.Sprintf("-GPSAltitude=%f", geo.Altitude))
+		if existing.GPSLatitude == 0 {
+			args = append(args, fmt.Sprintf("-GPSLatitude=%f", geo.Latitude))
+		}
+		if existing.GPSLongitude == 0 {
+			args = append(args, fmt.Sprintf("-GPSLongitude=%f", geo.Longitude))
+		}
+		if existing.GPSAltitude == 0 {
+			args = append(args, fmt.Sprintf("-GPSAltitude=%f", geo.Altitude))
+		}
+
 		// Add GPSTimeStamp and GPSDateTime based on the taken timestamp if available
-		args = append(args, "-if", `(not $GPSTimeStamp) or ($GPSTimeStamp eq "00:00:00")`)
-		args = append(args, fmt.Sprintf("-GPSTimeStamp=%s", time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC().Format("15:04:05")))
-		args = append(args, "-if", `(not $GPSDateStamp) or ($GPSDateStamp eq "0000:00:00")`)
-		args = append(args, fmt.Sprintf("-GPSDateStamp=%s", time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC().Format("2006:01:02")))
+		if isUnsetDate(existing.GPSTimeStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
+			args = append(args, fmt.Sprintf("-GPSTimeStamp=%s", fmtExifTime(metadata.PhotoTakenTime.Timestamp)))
+		}
+		if isUnsetDate(existing.GPSDateStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
+			args = append(args, fmt.Sprintf("-GPSDateStamp=%s", fmtExifTime(metadata.PhotoTakenTime.Timestamp)))
+		}
 		// Add GPSLatitudeRef and GPSLongitudeRef based on the sign of latitude and longitude
-		args = append(args, "-if", `(not $GPSLatitudeRef) or ($GPSLatitudeRef eq "")`)
-		args = append(args, fmt.Sprintf("-GPSLatitudeRef=%s", latRef(geo.Latitude)))
-		args = append(args, "-if", `(not $GPSLongitudeRef) or ($GPSLongitudeRef eq "")`)
-		args = append(args, fmt.Sprintf("-GPSLongitudeRef=%s", lonRef(geo.Longitude)))
+		if existing.GPSLatitudeRef == "" {
+			args = append(args, fmt.Sprintf("-GPSLatitudeRef=%s", latRef(geo.Latitude)))
+		}
+		if existing.GPSLongitudeRef == "" {
+			args = append(args, fmt.Sprintf("-GPSLongitudeRef=%s", lonRef(geo.Longitude)))
+		}
 	}
 
 	return args
+}
+
+func fmtExifTime(timestamp int64) string {
+	t := time.Unix(timestamp, 0).UTC()
+	return t.Format("2006:01:02 15:04:05")
 }
 
 // runExifTool executes the exiftool command with the specified arguments to update the metadata of the media file at destPath.
@@ -120,4 +138,8 @@ func lonRef(longitude float64) string {
 		return "E"
 	}
 	return "W"
+}
+
+func isUnsetDate(dateStr string) bool {
+	return dateStr == "" || dateStr == "0000:00:00 00:00:00" || dateStr == "1970:01:01 00:00:00" || strings.HasPrefix(dateStr, "1970:01:01")
 }

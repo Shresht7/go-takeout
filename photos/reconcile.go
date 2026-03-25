@@ -70,7 +70,14 @@ func Reconcile(arguments []string) {
 			continue
 		}
 
-		changes := buildExifArgs(metadata)
+		existing, err := readExistingTags(mediaPath)
+		if err != nil {
+			fmt.Printf("[FAIL] Error reading existing EXIF tags from %s: %v\n", mediaPath, err)
+			failed++
+			continue
+		}
+
+		changes := buildExifArgs(metadata, existing)
 		if len(changes) == 0 {
 			fmt.Printf("[SKIP] No metadata changes needed for %s\n", mediaPath)
 			skipped++
