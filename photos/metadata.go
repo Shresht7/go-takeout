@@ -2,12 +2,8 @@ package photos
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
-
-	"github.com/Shresht7/go-takeout/helpers"
 )
 
 // --------------
@@ -241,54 +237,4 @@ func (l Location) String() string {
 	fmt.Fprintf(t, "LongitudeE7:\t%d\n", l.LongitudeE7)
 	t.Flush()
 	return s.String()
-}
-
-// -------------------
-// METADATA SUBCOMMAND
-// -------------------
-
-func GetMetadata(arguments []string) {
-	file := arguments[0]
-
-	extension := filepath.Ext(file)
-
-	stat, err := os.Stat(file)
-	if os.IsNotExist(err) {
-		fmt.Printf("File does not exist: %s\n", file)
-		return
-	}
-
-	if stat.IsDir() {
-		metadataFile := filepath.Join(file, "metadata.json")
-		if _, err := os.Stat(metadataFile); os.IsNotExist(err) {
-			fmt.Printf("Metadata file does not exist in directory: %s\n", metadataFile)
-			return
-		}
-		file = metadataFile
-	} else if extension != ".json" {
-		file = deriveMetadataJsonPath(file)
-		if _, err := os.Stat(file); os.IsNotExist(err) {
-			fmt.Printf("Metadata file does not exist for media file: %s\n", file)
-			return
-		}
-	}
-
-	baseName := filepath.Base(file)
-	if baseName == "metadata.json" {
-		var albumMetadata AlbumMetadata
-		err := helpers.ReadJsonFile(file, &albumMetadata)
-		if err != nil {
-			fmt.Printf("Error reading album metadata: %v\n", err)
-			return
-		}
-		fmt.Println(albumMetadata.String())
-	} else {
-		var imageMetadata ImageMetadata
-		err := helpers.ReadJsonFile(file, &imageMetadata)
-		if err != nil {
-			fmt.Printf("Error reading image metadata: %v\n", err)
-			return
-		}
-		fmt.Println(imageMetadata.String())
-	}
 }

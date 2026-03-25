@@ -10,6 +10,7 @@ import (
 	"github.com/Shresht7/go-takeout/helpers"
 )
 
+// Command-line arguments for the reconcile subcommand
 type argsReconcile struct {
 	inputDir  string
 	outputDir string
@@ -17,6 +18,7 @@ type argsReconcile struct {
 	force     bool
 }
 
+// Parse the command-line arguments for the reconcile subcommand and return an argsReconcile struct.
 func parseReconcile(arguments []string) argsReconcile {
 	var a argsReconcile
 	fs := flag.NewFlagSet("reconcile", flag.ExitOnError)
@@ -41,6 +43,8 @@ func parseReconcile(arguments []string) argsReconcile {
 	return a
 }
 
+// The reconcile subcommand is responsible for reconciling media files
+// with their corresponding JSON metadata files by applying the metadata to the media files using exiftool.
 func Reconcile(arguments []string) {
 	args := parseReconcile(arguments)
 

@@ -11,6 +11,7 @@ type argsScan struct {
 	inputDir string
 }
 
+// Parse the command-line arguments for the scan subcommand and return an argsScan struct.
 func parseScan(arguments []string) argsScan {
 	var args argsScan
 
