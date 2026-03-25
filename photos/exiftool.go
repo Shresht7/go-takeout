@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/Shresht7/go-takeout/helpers"
 )
 
 // Verifies that exiftool is installed and available in the system's PATH.
@@ -19,22 +21,31 @@ func exifToolExists() error {
 
 // Holds the fields we care about reading back
 type ExistingTags struct {
-	Title            string  `json:"Title"`
-	Description      string  `json:"Description"`
-	DateTimeOriginal string  `json:"DateTimeOriginal"`
-	CreateDate       string  `json:"CreateDate"`
-	GPSLatitude      float64 `json:"GPSLatitude"`
-	GPSLongitude     float64 `json:"GPSLongitude"`
-	GPSAltitude      float64 `json:"GPSAltitude"`
-	GPSTimeStamp     string  `json:"GPSTimeStamp"`
-	GPSDateStamp     string  `json:"GPSDateStamp"`
-	GPSLatitudeRef   string  `json:"GPSLatitudeRef"`
-	GPSLongitudeRef  string  `json:"GPSLongitudeRef"`
+	Title            string      `json:"Title"`
+	Description      string      `json:"Description"`
+	DateTimeOriginal string      `json:"DateTimeOriginal"`
+	CreateDate       string      `json:"CreateDate"`
+	GPSLatitude      float64     `json:"GPSLatitude"`
+	GPSLongitude     float64     `json:"GPSLongitude"`
+	GPSAltitude      float64     `json:"GPSAltitude"`
+	GPSTimeStamp     string      `json:"GPSTimeStamp"`
+	GPSDateStamp     string      `json:"GPSDateStamp"`
+	GPSLatitudeRef   string      `json:"GPSLatitudeRef"`
+	GPSLongitudeRef  string      `json:"GPSLongitudeRef"`
+	PersonInImage    StringArray `json:"PersonInImage"`
 }
 
 // Read existing EXIF tags from the media file at the specified path using exiftool and return them as an ExistingTags struct.
 func readExistingTags(path string) (ExistingTags, error) {
-	out, err := exec.Command("exiftool", "-json", "-Title", "-Description", "-DateTimeOriginal", "-CreateDate", "-GPSLatitude#", "-GPSLongitude#", "-GPSAltitude#", "-GPSTimeStamp", "-GPSDateStamp", "-GPSLatitudeRef", "-GPSLongitudeRef", path).Output()
+	out, err := exec.Command("exiftool", "-json",
+		"-Title", "-Description",
+		"-DateTimeOriginal", "-CreateDate",
+		"-GPSLatitude#", "-GPSLongitude#", "-GPSAltitude#",
+		"-GPSTimeStamp", "-GPSDateStamp",
+		"-GPSLatitudeRef", "-GPSLongitudeRef",
+		"-PersonInImage",
+		path,
+	).Output()
 	if err != nil {
 		return ExistingTags{}, fmt.Errorf("error running exiftool: %w", err)
 	}
@@ -54,12 +65,18 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 
 	// Title
 	if existing.Title == "" && metadata.Title != "" {
-		args = append(args, fmt.Sprintf("-Title=%s", metadata.Title))
+		title := sanitizeExifString(metadata.Title)
+		if title != "" {
+			args = append(args, fmt.Sprintf("-Title=%s", title))
+		}
 	}
 
 	// Description
 	if existing.Description == "" && metadata.Description != "" {
-		args = append(args, fmt.Sprintf("-Description=%s", metadata.Description))
+		description := sanitizeExifString(metadata.Description)
+		if description != "" {
+			args = append(args, fmt.Sprintf("-Description=%s", description))
+		}
 	}
 
 	// Taken Timestamp: use `photoTakenTime.timestamp` if available
@@ -74,7 +91,8 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 		args = append(args, fmt.Sprintf("-CreateDate=%s", timestamp.Format("2006:01:02 15:04:05")))
 	}
 
-	// Geolocation: use `geoDataExif` or `geoData`'s `latitude` and `longitude` if available, Prefer `geoDataExif` (raw from device) over `geoData` (google-adjusted) if both are available
+	// Geolocation: use `geoDataExif` or `geoData`'s `latitude` and `longitude` if available,
+	// Prefer `geoDataExif` (raw from device) over `geoData` (google-adjusted) if both are available
 	geo := metadata.GeoDataExif
 	if geo.IsZero() {
 		geo = metadata.GeoData
@@ -106,6 +124,24 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 		}
 		if existing.GPSLongitudeRef == "" {
 			args = append(args, fmt.Sprintf("-GPSLongitudeRef=%s", lonRef(geo.Longitude)))
+		}
+	}
+
+	// People: add `PersonInImage` entrires if not already present
+	if len(metadata.People) > 0 {
+		existingPeople := []string{}
+		for _, person := range existing.PersonInImage {
+			existingPeople = append(existingPeople, strings.ToLower(person))
+		}
+
+		for _, person := range metadata.People {
+			name := sanitizeExifString(person.Name)
+			if name == "" {
+				continue
+			}
+			if !helpers.Contains(existingPeople, name) {
+				args = append(args, fmt.Sprintf("-PersonInImage=%s", name))
+			}
 		}
 	}
 
