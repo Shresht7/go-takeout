@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+
+	"github.com/schollz/progressbar/v3"
 )
 
 // Command-line arguments for the reconcile subcommand
@@ -68,11 +70,15 @@ func Reconcile(arguments []string) {
 		os.Exit(1)
 	}
 
+	totalJobs := len(scanner.matchedJsonMap) + len(scanner.albumPaths)
+	bar := progressbar.Default(int64(totalJobs))
+
 	// Create a Reconciler instance to keep track of the reconciliation process
 	reconciler := Reconciler{
 		inputDir:  args.inputDir,
 		outputDir: args.outputDir,
 		simulate:  args.simulate,
+		bar:       bar,
 	}
 
 	jobs := make(chan job, 100) // Buffered channel to hold reconciliation jobs
@@ -96,6 +102,15 @@ func Reconcile(arguments []string) {
 	// Close the jobs channel and wait for all workers to finish
 	close(jobs)
 	wg.Wait()
+
+	fmt.Println() // Print a newline after the progress bar
+
+	if len(reconciler.errors) > 0 {
+		fmt.Println("\nErrors encountered during reconciliation:")
+		for _, e := range reconciler.errors {
+			fmt.Println(e)
+		}
+	}
 
 	fmt.Printf("\nReconciliation complete. Applied: %d, Skipped: %d, Failed: %d\n", reconciler.applied, reconciler.skipped, reconciler.failed)
 }

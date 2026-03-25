@@ -2,11 +2,11 @@ package photos
 
 import (
 	"fmt"
-	"strings"
 	"sync"
 	"sync/atomic"
 
 	"github.com/Shresht7/go-takeout/helpers"
+	"github.com/schollz/progressbar/v3"
 )
 
 type Reconciler struct {
@@ -16,6 +16,16 @@ type Reconciler struct {
 	applied   int32
 	skipped   int32
 	failed    int32
+	bar       *progressbar.ProgressBar
+	errors    []string
+	mu        sync.Mutex
+}
+
+// addError safely adds an error to the Reconciler's error list.
+func (r *Reconciler) addError(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.errors = append(r.errors, err.Error())
 }
 
 // Reconcile a single media file with its corresponding JSON metadata file by applying the necessary metadata changes using exiftool.
@@ -24,34 +34,25 @@ func (r *Reconciler) reconcileFile(mediaPath, jsonPath string) error {
 	var metadata ImageMetadata
 	if err := helpers.ReadJsonFile(jsonPath, &metadata); err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error reading JSON metadata from %s: %v\n", jsonPath, err)
+		return fmt.Errorf("[FAIL] Error reading JSON metadata from %s: %v", jsonPath, err)
 	}
 
 	// Read the existing EXIF tags from the media file
 	existing, err := readExistingTags(mediaPath)
 	if err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error reading existing EXIF tags from %s: %v\n", mediaPath, err)
+		return fmt.Errorf("[FAIL] Error reading existing EXIF tags from %s: %v", mediaPath, err)
 	}
 
 	// Build the exiftool arguments for the metadata changes needed to reconcile the media file with the JSON metadata
 	changes := buildExifArgs(metadata, existing)
 	if len(changes) == 0 {
-		fmt.Printf("[SKIP] No metadata changes needed for %s\n", mediaPath)
 		atomic.AddInt32(&r.skipped, 1)
 		return nil
 	}
 
 	// If --simulate is set, print the changes that would be applied without making any changes to the media file
 	if r.simulate {
-		fmt.Printf("[SIMULATE] Would apply metadata changes to: %s\n", mediaPath)
-		for _, change := range changes {
-			parts := strings.SplitN(change, "=", 2)
-			tag := parts[0][1:] // Remove leading '-' from tag name
-			newValue := parts[1]
-			oldValue := existing.Get(tag)
-			fmt.Printf("  %s: '%s' -> '%s'\n", tag, oldValue, newValue)
-		}
 		atomic.AddInt32(&r.skipped, 1)
 		return nil
 	}
@@ -60,22 +61,21 @@ func (r *Reconciler) reconcileFile(mediaPath, jsonPath string) error {
 	destPath, err := helpers.MirrorPath(r.inputDir, r.outputDir, mediaPath)
 	if err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error determining destination path for %s: %v\n", mediaPath, err)
+		return fmt.Errorf("[FAIL] Error determining destination path for %s: %v", mediaPath, err)
 	}
 
 	// Copy the media file to the destination path
 	if err := helpers.CopyFile(mediaPath, destPath); err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error copying file from %s to %s: %v\n", mediaPath, destPath, err)
+		return fmt.Errorf("[FAIL] Error copying file from %s to %s: %v", mediaPath, destPath, err)
 	}
 
 	// Apply metadata changes using exiftool
 	if err := runExifTool(destPath, changes); err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error applying metadata to %s: %v\n", destPath, err)
+		return fmt.Errorf("[FAIL] Error applying metadata to %s: %v", destPath, err)
 	}
 
-	fmt.Printf("[INFO] Successfully applied metadata to %s\n", destPath)
 	atomic.AddInt32(&r.applied, 1)
 	return nil
 }
@@ -86,12 +86,11 @@ func (r *Reconciler) copyAlbum(albumPath string) error {
 	destAlbumPath, err := helpers.MirrorPath(r.inputDir, r.outputDir, albumPath)
 	if err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error determining destination path for album metadata %s: %v\n", albumPath, err)
+		return fmt.Errorf("[FAIL] Error determining destination path for album metadata %s: %v", albumPath, err)
 	}
 
-	// If --simulate is set, print the action that would be taken without making any changes
+	// If --simulate is set, skip the action
 	if r.simulate {
-		fmt.Printf("[SIMULATE] Copy album metadata from %s to %s\n", albumPath, destAlbumPath)
 		atomic.AddInt32(&r.skipped, 1)
 		return nil
 	}
@@ -99,10 +98,9 @@ func (r *Reconciler) copyAlbum(albumPath string) error {
 	// Copy the album metadata file to the destination path
 	if err := helpers.CopyFile(albumPath, destAlbumPath); err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error copying album metadata from %s to %s: %v\n", albumPath, destAlbumPath, err)
+		return fmt.Errorf("[FAIL] Error copying album metadata from %s to %s: %v", albumPath, destAlbumPath, err)
 	}
 
-	fmt.Printf("[INFO] Successfully copied album metadata to %s\n", destAlbumPath)
 	atomic.AddInt32(&r.applied, 1)
 	return nil
 }
@@ -117,15 +115,16 @@ type job struct {
 // Worker processes jobs from the jobs channel until it is closed, applying metadata changes or copying album metadata as needed.
 func (r *Reconciler) worker(jobs <-chan job, wg *sync.WaitGroup) {
 	defer wg.Done()
-	for job := range jobs {
+	for j := range jobs {
 		var err error
-		if job.isAlbum {
-			err = r.copyAlbum(job.albumPath)
+		if j.isAlbum {
+			err = r.copyAlbum(j.albumPath)
 		} else {
-			err = r.reconcileFile(job.mediaPath, job.jsonPath)
+			err = r.reconcileFile(j.mediaPath, j.jsonPath)
 		}
 		if err != nil {
-			fmt.Printf("%v\n", err)
+			r.addError(err)
 		}
+		r.bar.Add(1)
 	}
 }
