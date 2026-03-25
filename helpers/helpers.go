@@ -3,7 +3,9 @@ package helpers
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -17,6 +19,7 @@ func Contains(haystack []string, needle string) bool {
 	return false
 }
 
+// ReadJsonFile reads a JSON file from the specified path and unmarshals it into the provided variable.
 func ReadJsonFile(filePath string, v any) error {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
@@ -27,4 +30,43 @@ func ReadJsonFile(filePath string, v any) error {
 		return fmt.Errorf("error unmarshaling JSON: %w", err)
 	}
 	return nil
+}
+
+// CopyFile copies a file from src to dest. It creates the destination file if it does not exist, and overwrites it if it does.
+func CopyFile(src, dest string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return fmt.Errorf("error opening source file: %w", err)
+	}
+	defer in.Close()
+
+	out, err := os.Create(dest)
+	if err != nil {
+		return fmt.Errorf("error creating destination file: %w", err)
+	}
+	defer out.Close()
+
+	_, err = io.Copy(out, in)
+	if err != nil {
+		return fmt.Errorf("error copying file: %w", err)
+	}
+	return nil
+}
+
+// MirrorPath takes an input file path and returns the corresponding output file path
+// by mirroring the directory structure from the input directory to the output directory
+// preserving the subdirectory structure relative to the input root.
+// For example, if inputDir is "/input" and outputDir is "/output", then:
+// - "/input/photo.jpg" -> "/output/photo.jpg"
+// - "/input/album1/photo.jpg" -> "/output/album1/photo.jpg"
+func MirrorPath(inputDir, outputDir, filePath string) (string, error) {
+	relPath, err := filepath.Rel(inputDir, filePath)
+	if err != nil {
+		return "", fmt.Errorf("error calculating relative path: %w", err)
+	}
+	destPath := filepath.Join(outputDir, relPath)
+	if err := os.MkdirAll(filepath.Dir(destPath), os.ModePerm); err != nil {
+		return "", fmt.Errorf("error creating destination directories: %w", err)
+	}
+	return destPath, nil
 }
