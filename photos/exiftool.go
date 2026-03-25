@@ -35,6 +35,29 @@ type ExistingTags struct {
 	PersonInImage    StringArray `json:"PersonInImage"`
 }
 
+func (e *ExistingTags) Get(tag string) string {
+	switch tag {
+	case "Title":
+		return e.Title
+	case "Description":
+		return e.Description
+	case "DateTimeOriginal":
+		return e.DateTimeOriginal
+	case "CreateDate":
+		return e.CreateDate
+	case "GPSTimeStamp":
+		return e.GPSTimeStamp
+	case "GPSDateStamp":
+		return e.GPSDateStamp
+	case "GPSLatitudeRef":
+		return e.GPSLatitudeRef
+	case "GPSLongitudeRef":
+		return e.GPSLongitudeRef
+	default:
+		return ""
+	}
+}
+
 // Read existing EXIF tags from the media file at the specified path using exiftool and return them as an ExistingTags struct.
 func readExistingTags(path string) (ExistingTags, error) {
 	out, err := exec.Command("exiftool", "-json",
