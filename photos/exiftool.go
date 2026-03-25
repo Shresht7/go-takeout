@@ -140,5 +140,5 @@ func lonRef(longitude float64) string {
 }
 
 func isUnsetDate(dateStr string) bool {
-	return dateStr == "" || dateStr == "0000:00:00 00:00:00" || dateStr == "1970:01:01 00:00:00" || strings.HasPrefix(dateStr, "1970:01:01")
+	return dateStr == "" || dateStr == "0000:00:00 00:00:00" || dateStr == "1970:01:01 00:00:00" || strings.HasPrefix(dateStr, "1970:01:01") || dateStr == "0000:00:00" || dateStr == "00:00:00"
 }
