@@ -21,6 +21,8 @@ func RunPhotos(arguments []string) {
 		photos.Scan(arguments[1:])
 	case "json", "expect":
 		photos.Expect(arguments[1])
+	case "metadata", "info":
+		photos.GetMetadata(arguments[1:])
 	case "help", "--help", "-h":
 		showHelp()
 	default:
