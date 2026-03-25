@@ -85,6 +85,12 @@ type GeoData struct {
 	LongitudeSpan float64 `json:"longitudeSpan"`
 }
 
+// IsZero reports whether the GeoData has no meaningful coordinates (i.e., both latitude and longitude are zero).
+// Google uses (0.0, 0.0) for both lat and long when the location is unknown.
+func (g GeoData) IsZero() bool {
+	return g.Latitude == 0 && g.Longitude == 0
+}
+
 func (g GeoData) String() string {
 	s := strings.Builder{}
 	t := tabwriter.NewWriter(&s, 0, 0, 2, ' ', 0)
