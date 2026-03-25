@@ -19,6 +19,7 @@ type scanner struct {
 	albums         int
 	mediaFiles     []string
 	matchedJsonMap map[string]string
+	albumPaths     []string
 }
 
 func newScanner() *scanner {
@@ -31,6 +32,7 @@ func newScanner() *scanner {
 		albums:         0,
 		mediaFiles:     []string{},
 		matchedJsonMap: make(map[string]string),
+		albumPaths:     []string{},
 	}
 }
 
@@ -61,6 +63,7 @@ func (s *scanner) scanDir(path string, d fs.DirEntry, err error) error {
 		} else if isJson(ext) {
 			if filepath.Base(name) == "metadata.json" {
 				s.albums++
+				s.albumPaths = append(s.albumPaths, path)
 			} else {
 				s.json++
 			}
