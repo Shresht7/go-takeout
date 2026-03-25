@@ -10,6 +10,8 @@ import (
 	"github.com/Shresht7/go-takeout/helpers"
 )
 
+// Scanner is responsible for scanning a directory for media files and their corresponding JSON metadata files.
+// It keeps track of counts of different file types, media files found, and matches between media files and JSON metadata files.
 type Scanner struct {
 	counts         map[string]int
 	images         int
@@ -22,6 +24,7 @@ type Scanner struct {
 	albumPaths     []string
 }
 
+// newScanner creates and returns a new instance of Scanner with initialized fields.
 func newScanner() *Scanner {
 	return &Scanner{
 		counts:         make(map[string]int),
@@ -36,11 +39,15 @@ func newScanner() *Scanner {
 	}
 }
 
-func (s *Scanner) scan(inputDir string) error {
+// Scan walks through the specified input directory and its subdirectories, counting media files and JSON files,
+// and identifying matches between media files and their corresponding JSON metadata files.
+func (s *Scanner) Scan(inputDir string) error {
 	return filepath.WalkDir(inputDir, s.scanDir)
 }
 
+// scanDir is a helper function used by Scan to process each file and directory encountered during the walk.
 func (s *Scanner) scanDir(path string, d fs.DirEntry, err error) error {
+	// Propagate any errors encountered while walking the directory
 	if err != nil {
 		return err
 	}
@@ -49,6 +56,7 @@ func (s *Scanner) scanDir(path string, d fs.DirEntry, err error) error {
 		name := d.Name()
 		ext := filepath.Ext(name)
 
+		// Take count
 		s.counts[ext]++
 		isMedia := false
 		if isImage(ext) {
@@ -69,6 +77,7 @@ func (s *Scanner) scanDir(path string, d fs.DirEntry, err error) error {
 			}
 		}
 
+		// If it's a media file, add it to the list of media files and check for a matching JSON metadata file
 		if isMedia {
 			s.mediaFiles = append(s.mediaFiles, path)
 			if matchPath := deriveMetadataJsonPath(path); matchPath != "" {

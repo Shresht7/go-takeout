@@ -52,7 +52,7 @@ func Reconcile(arguments []string) {
 
 	// Scan the input directory
 	scanner := newScanner()
-	if err := scanner.scan(args.inputDir); err != nil {
+	if err := scanner.Scan(args.inputDir); err != nil {
 		fmt.Printf("Error scanning input directory: %v\n", err)
 		os.Exit(1)
 	}

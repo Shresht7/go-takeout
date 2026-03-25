@@ -33,7 +33,7 @@ func Scan(arguments []string) {
 	args := parse(arguments)
 
 	scanner := newScanner()
-	err := scanner.scan(args.inputDir)
+	err := scanner.Scan(args.inputDir)
 	if err != nil {
 		fmt.Printf("Error scanning directory: %v\n", err)
 		return
