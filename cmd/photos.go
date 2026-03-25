@@ -25,7 +25,7 @@ func RunPhotos(arguments []string) {
 		photos.Expect(arguments[1:])
 	case "metadata", "info":
 		photos.GetMetadata(arguments[1:])
-	case "reconcile", "apply":
+	case "reconcile", "apply", "process":
 		photos.Reconcile(arguments[1:])
 	case "help", "--help", "-h":
 		showHelp()
