@@ -34,7 +34,7 @@ type ExistingTags struct {
 
 // Read existing EXIF tags from the media file at the specified path using exiftool and return them as an ExistingTags struct.
 func readExistingTags(path string) (ExistingTags, error) {
-	out, err := exec.Command("exiftool", "-json", "-Title", "-Description", "-DateTimeOriginal", "-CreateDate", "-GPSLatitude", "-GPSLongitude", "-GPSAltitude", "-GPSTimeStamp", "-GPSDateStamp", "-GPSLatitudeRef", "-GPSLongitudeRef", path).Output()
+	out, err := exec.Command("exiftool", "-json", "-Title", "-Description", "-DateTimeOriginal", "-CreateDate", "-GPSLatitude#", "-GPSLongitude#", "-GPSAltitude#", "-GPSTimeStamp", "-GPSDateStamp", "-GPSLatitudeRef", "-GPSLongitudeRef", path).Output()
 	if err != nil {
 		return ExistingTags{}, fmt.Errorf("error running exiftool: %w", err)
 	}
