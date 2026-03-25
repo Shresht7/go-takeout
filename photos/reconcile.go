@@ -119,5 +119,27 @@ func Reconcile(arguments []string) {
 		applied++
 	}
 
+	// Copy album metadata.json files
+	for _, albumPath := range scanner.albumPaths {
+		destAlbumPath, err := helpers.MirrorPath(args.inputDir, args.outputDir, albumPath)
+		if err != nil {
+			fmt.Printf("[FAIL] Error determining destination path for album metadata %s: %v\n", albumPath, err)
+			failed++
+			continue
+		}
+		if args.simulate {
+			fmt.Printf("[SIMULATE] Copy album metadata from %s to %s\n", albumPath, destAlbumPath)
+			skipped++
+			continue
+		}
+		if err := helpers.CopyFile(albumPath, destAlbumPath); err != nil {
+			fmt.Printf("[FAIL] Error copying album metadata from %s to %s: %v\n", albumPath, destAlbumPath, err)
+			failed++
+			continue
+		}
+		fmt.Printf("[INFO] Successfully copied album metadata to %s\n", destAlbumPath)
+		applied++
+	}
+
 	fmt.Printf("\nReconciliation complete. Applied: %d, Skipped: %d, Failed: %d\n", applied, skipped, failed)
 }
