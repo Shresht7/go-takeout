@@ -25,19 +25,16 @@ Google Photos/
 
 ### Pattern Matches
 
-> [!CAUTION]
-> Multiple photos can match to the same JSON file. For example:
-> - Edited versions of photos (e.g. `IMAGENAME-edited.EXTENSION`) still match to the original JSON file (e.g. `IMAGENAME.EXTENSION.supplemental-metadata.json`).
-> - The paranthesis in the (duplicate) files is moved to the end, just before the final extension. For example, `IMAGENAME(1).EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata(1).json`.
-> - If the filename is too long, it get's truncated in the JSON file starting with the "supplemental-metadata" part. For example, `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION` -> `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION.supple.json`. (The total seems to be 51 characters including the final extension). This can cut into the original filename if needed.
-    
-- `IMAGENAME.EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata.json`
-- `IMAGENAME-edited.EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata.json`
-- `IMAGENAME(1).EXTENSION` -> `IMAGENAME.EXTENSION.supplemental-metadata(1).json`
-- `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION` -> `IMAGE-WITH-VERY-LONG-FILENAME.EXTENSION.supple.json`
+This tool implements the common heuristics used by Google Takeout to name sidecar JSON files. Important rules:
+
+- Edited images: `IMAGENAME-edited.EXT` maps to the original sidecar `IMAGENAME.EXT.supplemental-metadata.json`.
+- Duplicate copies: Google moves the duplicate marker to the end of the sidecar name. Example: `IMAGENAME(1).EXT` -> `IMAGENAME.EXT.supplemental-metadata(1).json`.
+- The sidecar file includes the original file's extension in its name (e.g. `.jpg`), not `.json` in the middle of the name.
+- Long filenames: if the constructed sidecar filename would be very long, Takeout truncates the name before adding the final `.json` extension (implementation-specific limits vary). This tool mirrors that truncation behavior so it finds the same sidecar files Takeout produced. In short: the tool builds `<name><ext>.supplemental-metadata`, truncates if necessary, then appends any duplicate marker and `.json`.
 
 > [!NOTE]
-> Some manual intervention may still be required.
+> These heuristics cover the vast majority of exports but there may be edge cases requiring manual inspection.
+
 
 ### Image Metadata JSON
 
