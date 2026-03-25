@@ -15,6 +15,7 @@ type argsReconcile struct {
 	outputDir string
 	simulate  bool
 	force     bool
+	workers   int
 }
 
 // Parse the command-line arguments for the reconcile subcommand and return an argsReconcile struct.
@@ -25,6 +26,7 @@ func parseReconcile(arguments []string) argsReconcile {
 	fs.StringVar(&a.outputDir, "output", "", "Path to the output directory where the reconciled files will be stored.")
 	fs.BoolVar(&a.simulate, "simulate", false, "If set, the program will only simulate the reconciliation process without making any changes.")
 	fs.BoolVar(&a.force, "force", false, "If set, the program will force the reconciliation process even if there are mismatches.")
+	fs.IntVar(&a.workers, "workers", runtime.NumCPU(), "Number of concurrent workers to use for reconciliation.")
 	fs.Parse(arguments)
 
 	if a.outputDir == "" {
@@ -73,11 +75,10 @@ func Reconcile(arguments []string) {
 		simulate:  args.simulate,
 	}
 
-	numWorkers := runtime.NumCPU() // Use the number of CPU cores for concurrent processing
-	jobs := make(chan job, 100)    // Buffered channel to hold reconciliation jobs
+	jobs := make(chan job, 100) // Buffered channel to hold reconciliation jobs
 	var wg sync.WaitGroup
 
-	for range numWorkers {
+	for range args.workers {
 		wg.Add(1)
 		go reconciler.worker(jobs, &wg)
 	}
