@@ -1,9 +1,117 @@
 package photos
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
+
+func Test_buildExifArgs(t *testing.T) {
+	metadata := ImageMetadata{
+		Title:          "Test Photo",
+		Description:    "This is a test photo.",
+		PhotoTakenTime: Timestamp{Timestamp: 1629037800}, // 2021-08-15 14:30:00 UTC
+		CreationTime:   Timestamp{Timestamp: 1629037800}, // 2021-08-15 14:30:00 UTC
+		GeoDataExif:    GeoData{Latitude: 37.7749, Longitude: -122.4194, Altitude: 10},
+		People:         []People{{Name: "Alice"}, {Name: "Bob"}},
+	}
+	existing := ExistingTags{
+		Title:            "",
+		Description:      "",
+		DateTimeOriginal: "0000:00:00 00:00:00",
+		CreateDate:       "0000:00:00 00:00:00",
+		GPSLatitude:      0,
+		GPSLongitude:     0,
+		GPSAltitude:      0,
+		PersonInImage:    []string{},
+	}
+	want := []string{
+		"-Title=Test Photo",
+		"-Description=This is a test photo.",
+		"-DateTimeOriginal=2021:08:15 14:30:00",
+		"-CreateDate=2021:08:15 14:30:00",
+		"-GPSLatitude=37.774900",
+		"-GPSLongitude=-122.419400",
+		"-GPSAltitude=10.000000",
+		"-GPSTimeStamp=14:30:00",
+		"-GPSDateStamp=2021:08:15",
+		"-GPSLatitudeRef=N",
+		"-GPSLongitudeRef=W",
+		"-PersonInImage=Alice",
+		"-PersonInImage=Bob",
+	}
+	got := buildExifArgs(metadata, existing)
+	if len(got) != len(want) || strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("buildExifArgs() = %v, want %v", got, want)
+	}
+}
+
+func Test_buildExifArgs_noChanges(t *testing.T) {
+	metadata := ImageMetadata{
+		Title:          "Test Photo",
+		Description:    "This is a test photo.",
+		PhotoTakenTime: Timestamp{Timestamp: 1629037800}, // 2021-08-15 14:30:00 UTC
+		CreationTime:   Timestamp{Timestamp: 1629037800}, // 2021-08-15 14:30:00 UTC
+		GeoDataExif:    GeoData{Latitude: 37.7749, Longitude: -122.4194, Altitude: 10},
+		People:         []People{{Name: "Alice"}, {Name: "Bob"}},
+	}
+	existing := ExistingTags{
+		Title:            "Test Photo",
+		Description:      "This is a test photo.",
+		DateTimeOriginal: "2021:08:15 14:30:00",
+		CreateDate:       "2021:08:15 14:30:00",
+		GPSLatitude:      37.7749,
+		GPSLongitude:     -122.4194,
+		GPSAltitude:      10,
+		GPSTimeStamp:     "14:30:00",
+		GPSDateStamp:     "2021:08:15",
+		GPSLatitudeRef:   "N",
+		GPSLongitudeRef:  "W",
+		PersonInImage:    []string{"Alice", "Bob"},
+	}
+	want := []string{}
+	got := buildExifArgs(metadata, existing)
+	if len(got) != len(want) || strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("buildExifArgs() = %v, want %v", got, want)
+	}
+}
+
+func Test_buildExifArgs_partialChanges(t *testing.T) {
+	metadata := ImageMetadata{
+		Title:          "Test Photo",
+		Description:    "This is a test photo.",
+		PhotoTakenTime: Timestamp{Timestamp: 1629037800}, // 2021-08-15 14:30:00 UTC
+		CreationTime:   Timestamp{Timestamp: 1629037800}, // 2021-08-15 14:30:00 UTC
+		GeoDataExif:    GeoData{Latitude: 37.7749, Longitude: -122.4194, Altitude: 10},
+		People:         []People{{Name: "Alice"}, {Name: "Bob"}},
+	}
+	existing := ExistingTags{
+		Title:            "Test Photo",
+		Description:      "",
+		DateTimeOriginal: "0000:00:00 00:00:00",
+		CreateDate:       "2021:08:15 14:30:00",
+		GPSLatitude:      0,
+		GPSLongitude:     0,
+		GPSAltitude:      0,
+		PersonInImage:    []string{"Alice"},
+	}
+	want := []string{
+		"-Description=This is a test photo.",
+		"-DateTimeOriginal=2021:08:15 14:30:00",
+		"-GPSLatitude=37.774900",
+		"-GPSLongitude=-122.419400",
+		"-GPSAltitude=10.000000",
+		"-GPSTimeStamp=14:30:00",
+		"-GPSDateStamp=2021:08:15",
+		"-GPSLatitudeRef=N",
+		"-GPSLongitudeRef=W",
+		"-PersonInImage=Bob",
+	}
+	got := buildExifArgs(metadata, existing)
+	if len(got) != len(want) || strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("buildExifArgs() = %v, want %v", got, want)
+	}
+}
 
 func Test_latRef(t *testing.T) {
 	tests := []struct {
