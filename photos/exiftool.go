@@ -92,7 +92,7 @@ func buildExifArgs(metadata ImageMetadata, existing ExistingTags) []string {
 		}
 
 		// Add GPSTimeStamp and GPSDateTime based on the taken timestamp if available
-		if isUnsetDate(existing.GPSTimeStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
+		if isUnsetTime(existing.GPSTimeStamp) && metadata.PhotoTakenTime.Timestamp > 0 {
 			timestamp := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
 			args = append(args, fmt.Sprintf("-GPSTimeStamp=%s", timestamp.Format("15:04:05")))
 		}
@@ -139,6 +139,12 @@ func lonRef(longitude float64) string {
 	return "W"
 }
 
+// isUnsetDate checks if a date string is empty or represents an unset/zero date (e.g., "0000:00:00 00:00:00" or "1970:01:01 00:00:00")
 func isUnsetDate(dateStr string) bool {
-	return dateStr == "" || dateStr == "0000:00:00 00:00:00" || dateStr == "1970:01:01 00:00:00" || strings.HasPrefix(dateStr, "1970:01:01") || dateStr == "0000:00:00" || dateStr == "00:00:00"
+	return dateStr == "" || dateStr == "0000:00:00 00:00:00" || dateStr == "1970:01:01 00:00:00" || strings.HasPrefix(dateStr, "1970:01:01")
+}
+
+// isUnsetTime checks if a time string is empty or represents an unset/zero time (e.g., "00:00:00")
+func isUnsetTime(timeStr string) bool {
+	return timeStr == "" || timeStr == "00:00:00" || timeStr == "0000:00:00"
 }
