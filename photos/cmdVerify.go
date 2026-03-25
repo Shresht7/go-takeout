@@ -44,7 +44,7 @@ func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
 	}
 
 	// 3. Logic verification
-	
+
 	// Date Check
 	if metadata.PhotoTakenTime.Timestamp > 0 {
 		expectedDate := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC().Format("2006:01:02 15:04:05")
@@ -56,9 +56,9 @@ func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
 	// GPS Check
 	if !metadata.GeoData.IsZero() {
 		// Tolerate small floating point differences
-		if abs(existing.GPSLatitude-metadata.GeoData.Latitude) > 0.0001 || 
-		   abs(existing.GPSLongitude-metadata.GeoData.Longitude) > 0.0001 {
-			return fmt.Errorf("[MISMATCH] GPS mismatch for %s: EXIF='%f,%f', JSON='%f,%f'", 
+		if abs(existing.GPSLatitude-metadata.GeoData.Latitude) > 0.0001 ||
+			abs(existing.GPSLongitude-metadata.GeoData.Longitude) > 0.0001 {
+			return fmt.Errorf("[MISMATCH] GPS mismatch for %s: EXIF='%f,%f', JSON='%f,%f'",
 				mediaPath, existing.GPSLatitude, existing.GPSLongitude, metadata.GeoData.Latitude, metadata.GeoData.Longitude)
 		}
 	}
