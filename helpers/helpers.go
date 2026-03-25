@@ -62,6 +62,14 @@ func CopyFile(src, dest string) error {
 			return fmt.Errorf("error setting destination times: %w", err)
 		}
 	}
+
+	// Preserve file permissions from the source file on the destination
+	if stat, serr := os.Stat(src); serr == nil {
+		if err := os.Chmod(dest, stat.Mode()); err != nil {
+			return fmt.Errorf("error setting destination permissions: %w", err)
+		}
+	}
+
 	return nil
 }
 
