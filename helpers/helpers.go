@@ -36,6 +36,12 @@ func ReadJsonFile(filePath string, v any) error {
 // It creates the destination file and path if it does not exist, and overwrites it if it does.
 // It also preserves the modification time and permissions of the source file on the destination file.
 func CopyFile(src, dest string) error {
+	// Prevent copying if source and destination are the same
+	if src == dest {
+		return fmt.Errorf("source and destination paths are the same: %s", src)
+	}
+
+	// Open the source file for reading
 	in, err := os.Open(src)
 	if err != nil {
 		return fmt.Errorf("error opening source file: %w", err)
