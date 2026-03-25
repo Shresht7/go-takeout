@@ -10,7 +10,27 @@ To ensure that the takeout data can be properly processed use the `scan` subcomm
 
 Use the `expect` subcommand to see what the tool expects the json metadata filename to be for a given photo file, which can be helpful for troubleshooting any unmatched files or metadata.
 
-## Structure
+## Deduplication
+
+The `dedupe` subcommand manages duplicate files in your library. By default, it finds identical files and replaces duplicates with **hard links**, which preserves the file in its original location while reclaiming disk space.
+
+```bash
+# Link duplicates (Default behavior)
+go-takeout photos dedupe <directory>
+
+# Preview what would happen without making changes
+go-takeout photos dedupe <directory> --simulate
+
+# Permanently delete duplicates instead of linking
+go-takeout photos dedupe <directory> --delete
+```
+
+It uses a two-pass approach for maximum performance:
+1. **Size Check**: Groups files by their exact byte size. Only files with identical sizes are considered duplicate candidates.
+2. **BLAKE3 Hashing**: Calculates a high-performance BLAKE3 hash for all candidate files to confirm bit-for-bit identity.
+
+## Video Support
+
 
 ### Folder
 
