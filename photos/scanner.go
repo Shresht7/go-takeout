@@ -90,11 +90,18 @@ func (s *Scanner) totalMedia() int {
 // printSummary prints a summary of the scanned media files in a tabular format,
 // including total counts for albums, images, videos, GIFs, media, and JSON files.
 func (s *Scanner) printSummary() {
+	// default formatting writer for tabular sections
 	t := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(t, "File Type\tCount\n")
 	fmt.Fprintf(t, "---------\t-----\n")
 	for ext, count := range s.counts {
-		fmt.Fprintf(t, "%s\t%d\n", ext[1:], count)
+		display := ext
+		if len(display) == 0 {
+			display = "(none)"
+		} else if display[0] == '.' {
+			display = display[1:]
+		}
+		fmt.Fprintf(t, "%s\t%d\n", display, count)
 	}
 	t.Flush()
 
