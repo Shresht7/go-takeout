@@ -40,11 +40,5 @@ func Scan(arguments []string) {
 	}
 
 	fmt.Printf("Scan: %s\n\n", args.inputDir)
-
-	scanner.printCounts()
-
-	fmt.Println() // Empty line separator
-
-	// Print summary of results
 	scanner.printSummary()
 }

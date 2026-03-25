@@ -85,6 +85,12 @@ func (s *scanner) totalMedia() int {
 
 // printCounts prints the counts of each file type found during the scan in a readable format.
 func (s *scanner) printCounts() {
+
+}
+
+// printSummary prints a summary of the scanned media files in a tabular format,
+// including total counts for albums, images, videos, GIFs, media, and JSON files.
+func (s *scanner) printSummary() {
 	t := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(t, "File Type\tCount\n")
 	fmt.Fprintf(t, "---------\t-----\n")
@@ -92,14 +98,9 @@ func (s *scanner) printCounts() {
 		fmt.Fprintf(t, "%s\t%d\n", ext[1:], count)
 	}
 	t.Flush()
-}
 
-// printSummary prints a summary of the scanned media files in a tabular format,
-// including total counts for albums, images, videos, GIFs, media, and JSON files.
-func (s *scanner) printSummary() {
-	fmt.Println("Summary:")
+	fmt.Println("\nSummary:")
 	fmt.Println("--------")
-	t := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(t, "Albums:\t%d\n", s.albums)
 	fmt.Fprintf(t, "Images:\t%d\n", s.images)
 	fmt.Fprintf(t, "Videos:\t%d\n", s.videos)
