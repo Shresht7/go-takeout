@@ -13,6 +13,7 @@ type argsReconcile struct {
 	inputDir  string
 	outputDir string
 	simulate  bool
+	force     bool
 }
 
 func parseReconcile(arguments []string) argsReconcile {
@@ -21,6 +22,7 @@ func parseReconcile(arguments []string) argsReconcile {
 	fs.StringVar(&a.inputDir, "input", "./", "Path to the input directory containing the photos and videos.")
 	fs.StringVar(&a.outputDir, "output", "", "Path to the output directory where the reconciled files will be stored.")
 	fs.BoolVar(&a.simulate, "simulate", false, "If set, the program will only simulate the reconciliation process without making any changes.")
+	fs.BoolVar(&a.force, "force", false, "If set, the program will force the reconciliation process even if there are mismatches.")
 	fs.Parse(arguments)
 
 	if a.outputDir == "" && !a.simulate {
@@ -54,8 +56,8 @@ func Reconcile(arguments []string) {
 		os.Exit(1)
 	}
 
-	// Halt unless we have a perfect match of media files and JSON files
-	if len(scanner.mediaFiles) != len(scanner.matchedJsonMap) {
+	// Halt unless we have a perfect match of media files and JSON files, unless --force is specified
+	if len(scanner.mediaFiles) != len(scanner.matchedJsonMap) && !args.force {
 		fmt.Printf("Error: Found %d media files but only %d matched JSON files. Please ensure that all media files have corresponding JSON metadata files.\n", len(scanner.mediaFiles), len(scanner.matchedJsonMap))
 		os.Exit(1)
 	}
