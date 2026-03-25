@@ -47,6 +47,7 @@ func showHelp() {
 	fmt.Println("  metadata 	Get metadata for a media file")
 	fmt.Println("  reconcile  	Reconcile media files with their JSON metadata")
 	fmt.Println("  dedupe     	Find and link duplicate files")
+	fmt.Println("  fix-timestamps 	Fix timestamps for media files based on their EXIF metadata")
 	fmt.Println()
 	fmt.Println("Options:")
 	fmt.Println("  --help, -h    Show this help message")
