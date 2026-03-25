@@ -13,21 +13,25 @@ var photosCmd = &cobra.Command{
 }
 
 var scanCmd = &cobra.Command{
-	Use:   "scan",
+	Use:   "scan [directory]",
 	Short: "Scan the specified directory",
+	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		input, _ := cmd.Flags().GetString("input")
-		photos.Scan(photos.ScanConfig{InputDir: input})
+		targetDir := "./"
+		if len(args) > 0 {
+			targetDir = args[0]
+		}
+		photos.Scan(photos.ScanConfig{InputDir: targetDir})
 		return nil
 	},
 }
 
 var metadataCmd = &cobra.Command{
-	Use:   "metadata",
+	Use:   "metadata [file]",
 	Short: "Get metadata for a media file",
+	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		input, _ := cmd.Flags().GetString("input")
-		photos.GetMetadata([]string{"--input", input})
+		photos.GetMetadata([]string{"--input", args[0]})
 		return nil
 	},
 }
@@ -54,16 +58,20 @@ var reconcileCmd = &cobra.Command{
 }
 
 var dedupeCmd = &cobra.Command{
-	Use:   "dedupe",
+	Use:   "dedupe [directory]",
 	Short: "Find and link duplicate files",
+	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		input, _ := cmd.Flags().GetString("input")
+		targetDir := "."
+		if len(args) > 0 {
+			targetDir = args[0]
+		}
 		simulate, _ := cmd.Flags().GetBool("simulate")
 		deleteMode, _ := cmd.Flags().GetBool("delete")
 		workers, _ := cmd.Flags().GetInt("workers")
 
 		photos.Dedupe(photos.DedupeConfig{
-			TargetDir:  input,
+			TargetDir:  targetDir,
 			Simulate:   simulate,
 			DeleteMode: deleteMode,
 			Workers:    workers,
@@ -73,21 +81,16 @@ var dedupeCmd = &cobra.Command{
 }
 
 var fixTimesCmd = &cobra.Command{
-	Use:   "fix-times",
+	Use:   "fix-times [directory/file]",
 	Short: "Sync file modification time with metadata",
+	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		input, _ := cmd.Flags().GetString("input")
-		photos.FixFileTimeStamps([]string{"--input", input})
+		photos.FixFileTimeStamps([]string{"--input", args[0]})
 		return nil
 	},
 }
 
 func init() {
-	scanCmd.Flags().String("input", "./", "Path to the Google Takeout Photos directory")
-
-	metadataCmd.Flags().String("input", "", "Path to the media file or album directory")
-	metadataCmd.MarkFlagRequired("input")
-
 	reconcileCmd.Flags().String("input", "./", "Path to the input directory")
 	reconcileCmd.Flags().String("output", "", "Path to the output directory (required)")
 	reconcileCmd.Flags().Bool("simulate", false, "Simulate the reconciliation")
@@ -95,13 +98,9 @@ func init() {
 	reconcileCmd.Flags().Int("workers", runtime.NumCPU(), "Number of concurrent workers")
 	reconcileCmd.MarkFlagRequired("output")
 
-	dedupeCmd.Flags().String("input", ".", "Path to the directory to dedupe")
 	dedupeCmd.Flags().Bool("simulate", false, "Simulate deduplication")
 	dedupeCmd.Flags().Bool("delete", false, "Delete duplicate files")
 	dedupeCmd.Flags().Int("workers", runtime.NumCPU(), "Number of concurrent workers")
-
-	fixTimesCmd.Flags().String("input", "", "Path to the media file or directory")
-	fixTimesCmd.MarkFlagRequired("input")
 
 	photosCmd.AddCommand(scanCmd, metadataCmd, reconcileCmd, dedupeCmd, fixTimesCmd)
 	rootCmd.AddCommand(photosCmd)
