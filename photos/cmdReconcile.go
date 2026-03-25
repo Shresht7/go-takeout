@@ -64,43 +64,26 @@ func Reconcile(arguments []string) {
 		os.Exit(1)
 	}
 
-	var applied, skipped, failed int
+	// Create a Reconciler instance to keep track of the reconciliation process
+	reconciler := Reconciler{
+		inputDir:  args.inputDir,
+		outputDir: args.outputDir,
+		simulate:  args.simulate,
+	}
 
 	// Reconcile each media file with its corresponding JSON metadata file
 	for mediaPath, jsonPath := range scanner.matchedJsonMap {
-		if result, err := reconcileFile(mediaPath, jsonPath, args); err != nil {
+		if err := reconciler.reconcileFile(mediaPath, jsonPath); err != nil {
 			fmt.Printf("%v\n", err)
-			failed++
-			continue
-		} else {
-			switch result {
-			case processed:
-				applied++
-			case skipped:
-				skipped++
-			case failed:
-				failed++
-			}
 		}
 	}
 
 	// Copy album metadata.json files
 	for _, albumPath := range scanner.albumPaths {
-		if result, err := copyAlbum(albumPath, args); err != nil {
+		if err := reconciler.copyAlbum(albumPath); err != nil {
 			fmt.Printf("%v\n", err)
-			failed++
-			continue
-		} else {
-			switch result {
-			case processed:
-				applied++
-			case skipped:
-				skipped++
-			case failed:
-				failed++
-			}
 		}
 	}
 
-	fmt.Printf("\nReconciliation complete. Applied: %d, Skipped: %d, Failed: %d\n", applied, skipped, failed)
+	fmt.Printf("\nReconciliation complete. Applied: %d, Skipped: %d, Failed: %d\n", reconciler.applied, reconciler.skipped, reconciler.failed)
 }
