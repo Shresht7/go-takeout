@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/Shresht7/go-takeout/helpers"
 )
 
 type argsReconcile struct {
@@ -58,5 +60,25 @@ func Reconcile(arguments []string) {
 		os.Exit(1)
 	}
 
-	fmt.Println("SUCCESS!!!")
+	var applied, skipped, failed int
+
+	for mediaPath, jsonPath := range scanner.matchedJsonMap {
+		var metadata ImageMetadata
+		if err := helpers.ReadJsonFile(jsonPath, &metadata); err != nil {
+			fmt.Printf("Error reading JSON metadata from %s: %v\n", jsonPath, err)
+			failed++
+			continue
+		}
+
+		if args.simulate {
+			fmt.Printf("[SIMULATE] Apply Metadata from %s to %s\n", jsonPath, mediaPath)
+			skipped++
+			continue
+		}
+
+		fmt.Printf("Applying metadata from %s to %s\n", jsonPath, mediaPath)
+		applied++
+	}
+
+	fmt.Printf("\nReconciliation complete. Applied: %d, Skipped: %d, Failed: %d\n", applied, skipped, failed)
 }
