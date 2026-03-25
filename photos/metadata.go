@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 )
 
@@ -27,9 +28,52 @@ type ImageMetadata struct {
 	AppSource          AppSource          `json:"appSource"`
 }
 
+func (m ImageMetadata) String() string {
+	s := strings.Builder{}
+	t := tabwriter.NewWriter(&s, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(t, "Title:\t%s\n", m.Title)
+	fmt.Fprintf(t, "Description:\t%s\n", m.Description)
+	fmt.Fprintf(t, "Favorited:\t%t\n", m.Favorited)
+	fmt.Fprintf(t, "Image Views:\t%d\n", m.ImageViews)
+	fmt.Fprintf(t, "Creation Time:\t%s\n", m.CreationTime)
+	fmt.Fprintf(t, "Photo Taken Time:\t%s\n", m.PhotoTakenTime)
+	t.Flush()
+	fmt.Fprintf(&s, "\n")
+
+	fmt.Fprintf(&s, "GeoData:\n")
+	for line := range strings.SplitSeq(m.GeoData.String(), "\n") {
+		fmt.Fprintf(&s, "  %s\n", line)
+	}
+
+	fmt.Fprintf(&s, "GeoDataExif:\n")
+	for line := range strings.SplitSeq(m.GeoDataExif.String(), "\n") {
+		fmt.Fprintf(&s, "  %s\n", line)
+	}
+
+	fmt.Fprintf(&s, "People:\n")
+	for i, person := range m.People {
+		fmt.Fprintf(&s, "  %d. %s\n", i+1, person.Name)
+	}
+	fmt.Fprintf(&s, "\n")
+
+	if m.GooglePhotosOrigin != (GooglePhotosOrigin{}) {
+		fmt.Fprintf(&s, "Google Photos Origin:\n")
+	}
+	if m.AppSource != (AppSource{}) {
+		fmt.Fprintf(&s, "\nApp Source:\n%s\n\n", m.AppSource)
+	}
+
+	fmt.Fprintf(&s, "URL: %s\n", m.Url)
+	return s.String()
+}
+
 type Timestamp struct {
 	Timestamp int64  `json:"timestamp,string"`
 	Formatted string `json:"formatted"`
+}
+
+func (t Timestamp) String() string {
+	return t.Formatted
 }
 
 type GeoData struct {
@@ -40,8 +84,24 @@ type GeoData struct {
 	LongitudeSpan float64 `json:"longitudeSpan"`
 }
 
+func (g GeoData) String() string {
+	s := strings.Builder{}
+	t := tabwriter.NewWriter(&s, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(t, "Latitude:\t%f\n", g.Latitude)
+	fmt.Fprintf(t, "Longitude:\t%f\n", g.Longitude)
+	fmt.Fprintf(t, "Altitude:\t%f\n", g.Altitude)
+	fmt.Fprintf(t, "Latitude Span:\t%f\n", g.LatitudeSpan)
+	fmt.Fprintf(t, "Longitude Span:\t%f\n", g.LongitudeSpan)
+	t.Flush()
+	return s.String()
+}
+
 type People struct {
 	Name string `json:"name"`
+}
+
+func (p People) String() string {
+	return p.Name
 }
 
 type GooglePhotosOrigin struct {
@@ -59,8 +119,37 @@ type GooglePhotosOrigin struct {
 	DriveSync struct{} `json:"driveSync"`
 }
 
+func (g GooglePhotosOrigin) String() string {
+	s := strings.Builder{}
+	t := tabwriter.NewWriter(&s, 0, 0, 2, ' ', 0)
+	if g.MobileUpload.DeviceType != "" {
+		fmt.Fprintf(&s, "Mobile Upload:\n")
+		fmt.Fprintf(t, "Device Type:\t%s\n", g.MobileUpload.DeviceType)
+		fmt.Fprintf(t, "Local Folder Name:\t%s\n", g.MobileUpload.DeviceFolder.LocalFolderName)
+		t.Flush()
+	}
+	if g.Picasa != (struct{}{}) {
+		s.WriteString("Picasa\n")
+	}
+	if g.PhotosDesktopUploader != (struct{}{}) {
+		s.WriteString("Photos Desktop Uploader\n")
+	}
+	if g.Composition.Type != "" {
+		fmt.Fprintf(&s, "Composition\n")
+		fmt.Fprintf(&s, "  Type: %s\n", g.Composition.Type)
+	}
+	if g.DriveSync != (struct{}{}) {
+		s.WriteString("Drive Sync\n")
+	}
+	return s.String()
+}
+
 type AppSource struct {
 	AndroidPackageName string `json:"androidPackageName"`
+}
+
+func (a AppSource) String() string {
+	return fmt.Sprintf("Android Package Name: %s", a.AndroidPackageName)
 }
 
 // --------------
@@ -79,12 +168,40 @@ type AlbumMetadata struct {
 	} `json:"enrichments"`
 }
 
+func (m AlbumMetadata) String() string {
+	s := strings.Builder{}
+	t := tabwriter.NewWriter(&s, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(t, "Title:\t%s\n", m.Title)
+	fmt.Fprintf(t, "Description:\t%s\n", m.Description)
+	fmt.Fprintf(t, "Access:\t%v\n", m.Access)
+	fmt.Fprintf(t, "Date:\t%s\n", m.Date)
+	if m.Enrichments.NarrativeEnrichment.Text != "" {
+		fmt.Fprintf(t, "Narrative Enrichment:\n%s\n", m.Enrichments.NarrativeEnrichment)
+	}
+	if m.Enrichments.LocationEnrichment.Location.Name != "" {
+		fmt.Fprintf(t, "Location Enrichment:\n%s\n", m.Enrichments.LocationEnrichment)
+	}
+	if m.Enrichments.MapEnrichment.Origin.Name != "" || m.Enrichments.MapEnrichment.Destination.Name != "" {
+		fmt.Fprintf(t, "Map Enrichment:\n%s\n", m.Enrichments.MapEnrichment)
+	}
+	t.Flush()
+	return s.String()
+}
+
 type NarrativeEnrichment struct {
 	Text string `json:"text"`
 }
 
+func (n NarrativeEnrichment) String() string {
+	return n.Text
+}
+
 type LocationEnrichment struct {
 	Location Location `json:"location"`
+}
+
+func (l LocationEnrichment) String() string {
+	return l.Location.String()
 }
 
 type MapEnrichment struct {
@@ -92,11 +209,31 @@ type MapEnrichment struct {
 	Destination Location `json:"destination"`
 }
 
+func (m MapEnrichment) String() string {
+	s := strings.Builder{}
+	s.WriteString("Origin:\n")
+	s.WriteString("\t" + m.Origin.String())
+	s.WriteString("\nDestination:\n")
+	s.WriteString("\t" + m.Destination.String())
+	return s.String()
+}
+
 type Location struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	LatitudeE7  int    `json:"latitudeE7"`
 	LongitudeE7 int    `json:"longitudeE7"`
+}
+
+func (l Location) String() string {
+	s := strings.Builder{}
+	t := tabwriter.NewWriter(&s, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(t, "Name:\t%s\n", l.Name)
+	fmt.Fprintf(t, "Description:\t%s\n", l.Description)
+	fmt.Fprintf(t, "LatitudeE7:\t%d\n", l.LatitudeE7)
+	fmt.Fprintf(t, "LongitudeE7:\t%d\n", l.LongitudeE7)
+	t.Flush()
+	return s.String()
 }
 
 // -------------------
@@ -137,7 +274,7 @@ func GetMetadata(arguments []string) {
 			fmt.Printf("Error reading album metadata: %v\n", err)
 			return
 		}
-		printAlbumMetadata(albumMetadata)
+		fmt.Println(albumMetadata.String())
 	} else {
 		var imageMetadata ImageMetadata
 		err := readJsonFile(file, &imageMetadata)
@@ -145,7 +282,7 @@ func GetMetadata(arguments []string) {
 			fmt.Printf("Error reading image metadata: %v\n", err)
 			return
 		}
-		printImageMetadata(imageMetadata)
+		fmt.Println(imageMetadata.String())
 	}
 }
 
@@ -154,55 +291,9 @@ func readJsonFile(filePath string, v any) error {
 	if err != nil {
 		return fmt.Errorf("error reading file: %w", err)
 	}
-
 	err = json.Unmarshal(data, v)
 	if err != nil {
 		return fmt.Errorf("error unmarshaling JSON: %w", err)
 	}
 	return nil
-}
-
-func printImageMetadata(metadata ImageMetadata) {
-	t := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(t, "Title:\t%s\n", metadata.Title)
-	fmt.Fprintf(t, "Description:\t%s\n", metadata.Description)
-	fmt.Fprintf(t, "Favorited:\t%t\n", metadata.Favorited)
-	fmt.Fprintf(t, "Image Views:\t%d\n", metadata.ImageViews)
-	fmt.Fprintf(t, "Creation Time:\t%s\n", metadata.CreationTime.Formatted)
-	fmt.Fprintf(t, "Photo Taken Time:\t%s\n", metadata.PhotoTakenTime.Formatted)
-
-	fmt.Fprintf(t, "GeoData:\n")
-	fmt.Fprintf(t, "  Latitude:\t%f\n", metadata.GeoData.Latitude)
-	fmt.Fprintf(t, "  Longitude:\t%f\n", metadata.GeoData.Longitude)
-	fmt.Fprintf(t, "  Altitude:\t%f\n", metadata.GeoData.Altitude)
-	fmt.Fprintf(t, "  Latitude Span:\t%f\n", metadata.GeoData.LatitudeSpan)
-	fmt.Fprintf(t, "  Longitude Span:\t%f\n", metadata.GeoData.LongitudeSpan)
-
-	fmt.Fprintf(t, "GeoDataExif:\n")
-	fmt.Fprintf(t, "  Latitude:\t%f\n", metadata.GeoDataExif.Latitude)
-	fmt.Fprintf(t, "  Longitude:\t%f\n", metadata.GeoDataExif.Longitude)
-	fmt.Fprintf(t, "  Altitude:\t%f\n", metadata.GeoDataExif.Altitude)
-	fmt.Fprintf(t, "  Latitude Span:\t%f\n", metadata.GeoDataExif.LatitudeSpan)
-	fmt.Fprintf(t, "  Longitude Span:\t%f\n", metadata.GeoDataExif.LongitudeSpan)
-
-	fmt.Fprintf(t, "People:\n")
-	for i, person := range metadata.People {
-		fmt.Fprintf(t, "  %d. %s\n", i+1, person.Name)
-	}
-
-	fmt.Fprintf(t, "URL:\t%s\n", metadata.Url)
-	t.Flush()
-}
-
-func printAlbumMetadata(metadata AlbumMetadata) {
-	t := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(t, "Title:\t%s\n", metadata.Title)
-	fmt.Fprintf(t, "Description:\t%s\n", metadata.Description)
-	fmt.Fprintf(t, "Date:\t%s\n", metadata.Date.Formatted)
-	fmt.Fprintf(t, "Narrative Enrichment:\t%s\n", metadata.Enrichments.NarrativeEnrichment.Text)
-	fmt.Fprintf(t, "Location Enrichment:\t%s\n", metadata.Enrichments.LocationEnrichment.Location.Name)
-	fmt.Fprintf(t, "Map Enrichment:\n")
-	fmt.Fprintf(t, "  Origin:\t%s\n", metadata.Enrichments.MapEnrichment.Origin.Name)
-	fmt.Fprintf(t, "  Destination:\t%s\n", metadata.Enrichments.MapEnrichment.Destination.Name)
-	t.Flush()
 }
