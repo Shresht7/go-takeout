@@ -40,7 +40,7 @@ func TestDeriveMetadataJsonPath(t *testing.T) {
 		},
 		{
 			media: "photo-long-name-over-limit(1).jpg",
-			json:  "photo-long-name-over-limit.jpg.supplemental(1).json",
+			json:  "photo-long-name-over-limit.jpg.supplemental-me(1).json",
 		},
 		{
 			media: "photo-very-long-name-that-exceeds-limit.jpg",
