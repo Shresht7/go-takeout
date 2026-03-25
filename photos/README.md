@@ -1,5 +1,15 @@
 # Google Takeout Photos
 
+Photos in the Google Takeout Photos export have some of their metadata scrubbed out of the image files, but this metadata is preserved in sidecar JSON files that accompany each photo. The `go-takeout photos` subcommand is designed to work with this structure to ensure that the metadata is properly reconciled with the photo files.
+
+## Command Line Interface
+
+The main functionality of the `photos` subcommand is to reconcile the photos data, which involves matching the photos metadata with the actual photo files and applying any necessary changes to ensure that the metadata is accurate and up-to-date. This is achieved through the `reconcile` (alias: `apply`, `process`) command, which processes the photos data and updates the metadata accordingly.
+
+To ensure that the takeout data can be properly processed use the `scan` subcommand that generates a report of the takeout data and identifies any issues that may need to be addressed before reconciliation. If the scan is able to match every file with a metadata json file, then the reconciliation process should be straightforward. However, if there are unmatched files or metadata, you may need to manually review the scan report and address any issues before running the reconciliation process. By default, the `reconcile` command will only run if the scan report indicates that there are no issues, but you can override this behavior with the `--force` flag.
+
+Use the `expect` subcommand to see what the tool expects the json metadata filename to be for a given photo file, which can be helpful for troubleshooting any unmatched files or metadata.
+
 ## Structure
 
 ### Folder
