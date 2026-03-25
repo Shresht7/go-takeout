@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Shresht7/go-takeout/helpers"
 )
@@ -87,9 +88,13 @@ func Reconcile(arguments []string) {
 		}
 
 		if args.simulate {
-			fmt.Printf("[SIMULATE] Apply Metadata from %s to %s\n", jsonPath, mediaPath)
+			fmt.Printf("[SIMULATE] Would apply metadata changes to: %s\n", mediaPath)
 			for _, change := range changes {
-				fmt.Printf("  %s\n", change)
+				parts := strings.SplitN(change, "=", 2)
+				tag := parts[0][1:] // Remove leading '-' from tag name
+				newValue := parts[1]
+				oldValue := existing.Get(tag)
+				fmt.Printf("  %s: '%s' -> '%s'\n", tag, oldValue, newValue)
 			}
 			skipped++
 			continue
