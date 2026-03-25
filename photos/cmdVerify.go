@@ -2,6 +2,7 @@ package photos
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -42,7 +43,9 @@ func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
 		return fmt.Errorf("[FAIL] Could not read EXIF for %s: %v", mediaPath, err)
 	}
 
-	// 3. Logic verification (e.g., date matches)
+	// 3. Logic verification
+	
+	// Date Check
 	if metadata.PhotoTakenTime.Timestamp > 0 {
 		expectedDate := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC().Format("2006:01:02 15:04:05")
 		if existing.DateTimeOriginal != expectedDate && !isUnsetDate(existing.DateTimeOriginal) {
@@ -50,8 +53,47 @@ func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
 		}
 	}
 
+	// GPS Check
+	if !metadata.GeoData.IsZero() {
+		// Tolerate small floating point differences
+		if abs(existing.GPSLatitude-metadata.GeoData.Latitude) > 0.0001 || 
+		   abs(existing.GPSLongitude-metadata.GeoData.Longitude) > 0.0001 {
+			return fmt.Errorf("[MISMATCH] GPS mismatch for %s: EXIF='%f,%f', JSON='%f,%f'", 
+				mediaPath, existing.GPSLatitude, existing.GPSLongitude, metadata.GeoData.Latitude, metadata.GeoData.Longitude)
+		}
+	}
+
+	// Title/Description Check
+	if metadata.Title != "" && sanitizeExifString(metadata.Title) != existing.Title {
+		return fmt.Errorf("[MISMATCH] Title mismatch for %s: EXIF='%s', JSON='%s'", mediaPath, existing.Title, metadata.Title)
+	}
+	if metadata.Description != "" && sanitizeExifString(metadata.Description) != existing.Description {
+		return fmt.Errorf("[MISMATCH] Description mismatch for %s: EXIF='%s', JSON='%s'", mediaPath, existing.Description, metadata.Description)
+	}
+
+	// People Check
+	for _, person := range metadata.People {
+		found := false
+		for _, ePerson := range existing.PersonInImage {
+			if strings.EqualFold(person.Name, ePerson) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("[MISMATCH] Person '%s' not found in EXIF tags for %s", person.Name, mediaPath)
+		}
+	}
+
 	atomic.AddInt32(&v.checked, 1)
 	return nil
+}
+
+func abs(x float64) float64 {
+	if x < 0 {
+		return -x
+	}
+	return x
 }
 
 func Verify(config VerifyConfig) {
