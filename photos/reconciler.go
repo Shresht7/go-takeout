@@ -2,6 +2,7 @@ package photos
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -47,26 +48,60 @@ func (r *Reconciler) plan(mediaPath, jsonPath string) (metadata ImageMetadata, e
 	return metadata, existing, changes, nil
 }
 
-// ReconcileFile applies metadata changes to a media file.
+// targetPath calculates the destination path for a media file, using the original filename from metadata
+// while preserving markers like '-edited' or duplicate suffixes '(1)'.
+func (r *Reconciler) targetPath(mediaPath string, metadataTitle string) (string, error) {
+	// Get relative directory from inputDir to maintain folder structure
+	relDir, err := filepath.Rel(r.inputDir, filepath.Dir(mediaPath))
+	if err != nil {
+		return "", fmt.Errorf("error calculating relative directory: %w", err)
+	}
+
+	// Extract markers from the current filename on disk
+	originalBase := filepath.Base(mediaPath)
+	originalExt := filepath.Ext(originalBase)
+	originalName := originalBase[:len(originalBase)-len(originalExt)]
+
+	var duplicateMarker string
+	if idx := len(originalName) - 3; idx > 1 && originalName[idx] == '(' && originalName[len(originalName)-1] == ')' && originalName[idx-1] != ' ' {
+		duplicateMarker = originalName[idx:]
+		originalName = originalName[:idx]
+	}
+
+	isEdited := false
+	if len(originalName) > 7 && originalName[len(originalName)-7:] == "-edited" {
+		isEdited = true
+		originalName = originalName[:len(originalName)-7]
+	}
+
+	// Build new filename using the base name from the metadata Title
+	titleExt := filepath.Ext(metadataTitle)
+	titleBase := metadataTitle[:len(metadataTitle)-len(titleExt)]
+
+	newName := titleBase
+	if isEdited {
+		newName += "-edited"
+	}
+	newName += duplicateMarker
+	newName += titleExt
+
+	return filepath.Join(r.outputDir, relDir, newName), nil
+}
+
+// ReconcileFile applies metadata changes to a media file and restores its original filename.
 func (r *Reconciler) ReconcileFile(mediaPath, jsonPath string) error {
 	// Plan the reconciliation to determine what changes are needed
-	_, _, changes, err := r.plan(mediaPath, jsonPath)
+	metadata, _, changes, err := r.plan(mediaPath, jsonPath)
 	if err != nil {
 		atomic.AddInt32(&r.failed, 1)
 		return err
 	}
 
-	// If no changes are needed, skip the file
-	if len(changes) == 0 {
-		atomic.AddInt32(&r.skipped, 1)
-		return nil
-	}
-
-	// Determine the destination path for the reconciled file in the output directory
-	destPath, err := helpers.MirrorPath(r.inputDir, r.outputDir, mediaPath)
+	// Determine the destination path (restoring original filename if needed)
+	destPath, err := r.targetPath(mediaPath, metadata.Title)
 	if err != nil {
 		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error determining destination path for %s: %v", mediaPath, err)
+		return err
 	}
 
 	// Copy the media file to the destination path before applying metadata changes
@@ -75,21 +110,32 @@ func (r *Reconciler) ReconcileFile(mediaPath, jsonPath string) error {
 		return fmt.Errorf("[FAIL] Error copying file from %s to %s: %v", mediaPath, destPath, err)
 	}
 
-	// Apply the metadata changes to the copied file using exiftool
-	if err := runExifTool(destPath, changes); err != nil {
-		atomic.AddInt32(&r.failed, 1)
-		return fmt.Errorf("[FAIL] Error applying metadata to %s: %v", destPath, err)
+	// Apply the metadata changes if any are needed
+	if len(changes) > 0 {
+		if err := runExifTool(destPath, changes); err != nil {
+			atomic.AddInt32(&r.failed, 1)
+			return fmt.Errorf("[FAIL] Error applying metadata to %s: %v", destPath, err)
+		}
+	} else {
+		atomic.AddInt32(&r.skipped, 1)
+		return nil
 	}
 
 	atomic.AddInt32(&r.applied, 1)
 	return nil
 }
 
-// SimulateFile logs the metadata changes that would be applied to a media file.
+// SimulateFile logs the metadata changes and potential renaming for a media file.
 func (r *Reconciler) SimulateFile(mediaPath, jsonPath string) error {
-	_, existing, changes, err := r.plan(mediaPath, jsonPath)
+	metadata, existing, changes, err := r.plan(mediaPath, jsonPath)
 	if err != nil {
 		return err
+	}
+
+	// Check for renaming
+	target, err := r.targetPath(mediaPath, metadata.Title)
+	if err == nil && filepath.Base(target) != filepath.Base(mediaPath) {
+		fmt.Printf("[SIMULATE] Rename: '%s' -> '%s'\n", filepath.Base(mediaPath), filepath.Base(target))
 	}
 
 	if len(changes) == 0 {
