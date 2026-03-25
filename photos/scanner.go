@@ -161,7 +161,7 @@ func isImage(ext string) bool {
 
 // isVideo checks if a file extension corresponds to a video format.
 func isVideo(ext string) bool {
-	extensions := []string{".mp4", ".mov", ".avi", ".mkv"}
+	extensions := []string{".mp4", ".mov", ".avi", ".mkv", ".3gp", ".m4v", ".mpg", ".mpeg", ".wmv"}
 	return helpers.Contains(extensions, ext)
 }
 
