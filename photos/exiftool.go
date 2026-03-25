@@ -1,6 +1,7 @@
 package photos
 
 import (
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	"time"
@@ -13,6 +14,38 @@ func exifToolExists() error {
 		return fmt.Errorf("exiftool not found in PATH: %w", err)
 	}
 	return nil
+}
+
+// Holds the fields we care about reading back
+type ExistingTags struct {
+	Title            string  `json:"Title"`
+	Description      string  `json:"Description"`
+	DateTimeOriginal string  `json:"DateTimeOriginal"`
+	CreateDate       string  `json:"CreateDate"`
+	GPSLatitude      float64 `json:"GPSLatitude"`
+	GPSLongitude     float64 `json:"GPSLongitude"`
+	GPSAltitude      float64 `json:"GPSAltitude"`
+	GPSTimeStamp     string  `json:"GPSTimeStamp"`
+	GPSDateStamp     string  `json:"GPSDateStamp"`
+	GPSLatitudeRef   string  `json:"GPSLatitudeRef"`
+	GPSLongitudeRef  string  `json:"GPSLongitudeRef"`
+}
+
+// Read existing EXIF tags from the media file at the specified path using exiftool and return them as an ExistingTags struct.
+func readExistingTags(path string) (ExistingTags, error) {
+	out, err := exec.Command("exiftool", "-json", "-Title", "-Description", "-DateTimeOriginal", "-CreateDate", "-GPSLatitude", "-GPSLongitude", "-GPSAltitude", "-GPSTimeStamp", "-GPSDateStamp", "-GPSLatitudeRef", "-GPSLongitudeRef", path).Output()
+	if err != nil {
+		return ExistingTags{}, fmt.Errorf("error running exiftool: %w", err)
+	}
+	var tags []ExistingTags
+	if err := json.Unmarshal(out, &tags); err != nil {
+		return ExistingTags{}, fmt.Errorf("error unmarshaling exiftool output: %w", err)
+	}
+	if len(tags) == 0 {
+		return ExistingTags{}, fmt.Errorf("no tags found in exiftool output")
+	}
+	// Output is a list of files, but we only queried for one file, so we take the first element
+	return tags[0], nil
 }
 
 func buildExifArgs(metadata ImageMetadata) []string {
