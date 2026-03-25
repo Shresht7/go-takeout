@@ -42,6 +42,12 @@ func CopyFile(src, dest string) error {
 	}
 	defer in.Close()
 
+	// Ensure the destination directory exists
+	if err := os.MkdirAll(filepath.Dir(dest), os.ModePerm); err != nil {
+		return fmt.Errorf("error creating destination directories: %w", err)
+	}
+
+	// Create the destination file for writing
 	out, err := os.Create(dest)
 	if err != nil {
 		return fmt.Errorf("error creating destination file: %w", err)
