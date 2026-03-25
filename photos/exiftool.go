@@ -6,7 +6,7 @@ import (
 )
 
 // Verifies that exiftool is installed and available in the system's PATH.
-func checkExifToolExists() error {
+func exifToolExists() error {
 	_, err := exec.LookPath("exiftool")
 	if err != nil {
 		return fmt.Errorf("exiftool not found in PATH: %w", err)

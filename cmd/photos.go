@@ -23,6 +23,8 @@ func RunPhotos(arguments []string) {
 		photos.Expect(arguments[1])
 	case "metadata", "info":
 		photos.GetMetadata(arguments[1:])
+	case "reconcile", "apply":
+		photos.Reconcile(arguments[1:])
 	case "help", "--help", "-h":
 		showHelp()
 	default:
@@ -35,8 +37,10 @@ func showHelp() {
 	fmt.Println("Usage: go-takeout photos <subcommand> [options]")
 	fmt.Println()
 	fmt.Println("Subcommands:")
-	fmt.Println("  scan    Scan the specified directory")
-	fmt.Println("  expect  Show expected JSON metadata filepath for a given media file")
+	fmt.Println("  scan    		Scan the specified directory")
+	fmt.Println("  expect  		Show expected JSON metadata filepath for a given media file")
+	fmt.Println("  metadata 	Get metadata for a media file")
+	fmt.Println("  reconcile  	Reconcile media files with their JSON metadata")
 	fmt.Println()
 	fmt.Println("Options:")
 	fmt.Println("  --help, -h    Show this help message")
