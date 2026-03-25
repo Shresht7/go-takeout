@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// contains checks if a slice of strings contains a target string, ignoring case.
+// Contains checks if a slice of strings contains a target string, ignoring case.
 func Contains(haystack []string, needle string) bool {
 	for _, item := range haystack {
 		if strings.EqualFold(item, needle) {
@@ -32,7 +32,9 @@ func ReadJsonFile(filePath string, v any) error {
 	return nil
 }
 
-// CopyFile copies a file from src to dest. It creates the destination file if it does not exist, and overwrites it if it does.
+// CopyFile copies a file from src to dest.
+// It creates the destination file and path if it does not exist, and overwrites it if it does.
+// It also preserves the modification time and permissions of the source file on the destination file.
 func CopyFile(src, dest string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -46,10 +48,12 @@ func CopyFile(src, dest string) error {
 	}
 	defer out.Close()
 
+	// Copy the contents from the source file to the destination file
 	_, err = io.Copy(out, in)
 	if err != nil {
 		return fmt.Errorf("error copying file: %w", err)
 	}
+
 	// Preserve the modification time from the source file on the destination.
 	if stat, serr := os.Stat(src); serr == nil {
 		modTime := stat.ModTime()
