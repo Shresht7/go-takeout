@@ -1,54 +1,108 @@
 package cmd
 
 import (
-	"fmt"
+	"runtime"
 
 	"github.com/Shresht7/go-takeout/photos"
+	"github.com/spf13/cobra"
 )
 
-// RunPhotos is the entry point for the "photos" subcommand.
-// It parses the subcommand arguments and dispatches to the appropriate function in the photos package.
-func RunPhotos(arguments []string) {
-	// If no subcommand is provided, default to "scan"
-	if len(arguments) == 0 {
-		arguments = append(arguments, "scan")
-	}
-
-	// Determine the subcommand to execute based on the first argument
-	subcommand := arguments[0]
-
-	// Dispatch to the appropriate function in the photos package based on the subcommand
-	switch subcommand {
-	case "scan":
-		photos.Scan(arguments[1:])
-	case "json", "expect":
-		photos.Expect(arguments[1:])
-	case "metadata", "info":
-		photos.GetMetadata(arguments[1:])
-	case "reconcile", "apply", "process":
-		photos.Reconcile(arguments[1:])
-	case "dedupe":
-		photos.Dedupe(arguments[1:])
-	case "help", "--help", "-h":
-		showHelp()
-	default:
-		fmt.Printf("Unknown subcommand: %s\n", subcommand)
-		fmt.Println("Use --help for more information")
-	}
+var photosCmd = &cobra.Command{
+	Use:   "photos",
+	Short: "Process Google Takeout Photos data",
 }
 
-// showHelp displays usage information for the "photos" subcommand and its available subcommands and options.
-func showHelp() {
-	fmt.Println("Usage: go-takeout photos <subcommand> [options]")
-	fmt.Println()
-	fmt.Println("Subcommands:")
-	fmt.Println("  scan    		Scan the specified directory")
-	fmt.Println("  expect  		Show expected JSON metadata filepath for a given media file")
-	fmt.Println("  metadata 	Get metadata for a media file")
-	fmt.Println("  reconcile  	Reconcile media files with their JSON metadata")
-	fmt.Println("  dedupe     	Find and link duplicate files")
-	fmt.Println("  fix-timestamps 	Fix timestamps for media files based on their EXIF metadata")
-	fmt.Println()
-	fmt.Println("Options:")
-	fmt.Println("  --help, -h    Show this help message")
+var scanCmd = &cobra.Command{
+	Use:   "scan",
+	Short: "Scan the specified directory",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		input, _ := cmd.Flags().GetString("input")
+		photos.Scan(photos.ScanConfig{InputDir: input})
+		return nil
+	},
+}
+
+var metadataCmd = &cobra.Command{
+	Use:   "metadata",
+	Short: "Get metadata for a media file",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		input, _ := cmd.Flags().GetString("input")
+		photos.GetMetadata([]string{"--input", input})
+		return nil
+	},
+}
+
+var reconcileCmd = &cobra.Command{
+	Use:   "reconcile",
+	Short: "Reconcile media files with their JSON metadata",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		input, _ := cmd.Flags().GetString("input")
+		output, _ := cmd.Flags().GetString("output")
+		simulate, _ := cmd.Flags().GetBool("simulate")
+		force, _ := cmd.Flags().GetBool("force")
+		workers, _ := cmd.Flags().GetInt("workers")
+
+		photos.Reconcile(photos.ReconcileConfig{
+			InputDir:  input,
+			OutputDir: output,
+			Simulate:  simulate,
+			Force:     force,
+			Workers:   workers,
+		})
+		return nil
+	},
+}
+
+var dedupeCmd = &cobra.Command{
+	Use:   "dedupe",
+	Short: "Find and link duplicate files",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		input, _ := cmd.Flags().GetString("input")
+		simulate, _ := cmd.Flags().GetBool("simulate")
+		deleteMode, _ := cmd.Flags().GetBool("delete")
+		workers, _ := cmd.Flags().GetInt("workers")
+
+		photos.Dedupe(photos.DedupeConfig{
+			TargetDir:  input,
+			Simulate:   simulate,
+			DeleteMode: deleteMode,
+			Workers:    workers,
+		})
+		return nil
+	},
+}
+
+var fixTimesCmd = &cobra.Command{
+	Use:   "fix-times",
+	Short: "Sync file modification time with metadata",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		input, _ := cmd.Flags().GetString("input")
+		photos.FixFileTimeStamps([]string{"--input", input})
+		return nil
+	},
+}
+
+func init() {
+	scanCmd.Flags().String("input", "./", "Path to the Google Takeout Photos directory")
+
+	metadataCmd.Flags().String("input", "", "Path to the media file or album directory")
+	metadataCmd.MarkFlagRequired("input")
+
+	reconcileCmd.Flags().String("input", "./", "Path to the input directory")
+	reconcileCmd.Flags().String("output", "", "Path to the output directory (required)")
+	reconcileCmd.Flags().Bool("simulate", false, "Simulate the reconciliation")
+	reconcileCmd.Flags().Bool("force", false, "Force reconciliation despite mismatches")
+	reconcileCmd.Flags().Int("workers", runtime.NumCPU(), "Number of concurrent workers")
+	reconcileCmd.MarkFlagRequired("output")
+
+	dedupeCmd.Flags().String("input", ".", "Path to the directory to dedupe")
+	dedupeCmd.Flags().Bool("simulate", false, "Simulate deduplication")
+	dedupeCmd.Flags().Bool("delete", false, "Delete duplicate files")
+	dedupeCmd.Flags().Int("workers", runtime.NumCPU(), "Number of concurrent workers")
+
+	fixTimesCmd.Flags().String("input", "", "Path to the media file or directory")
+	fixTimesCmd.MarkFlagRequired("input")
+
+	photosCmd.AddCommand(scanCmd, metadataCmd, reconcileCmd, dedupeCmd, fixTimesCmd)
+	rootCmd.AddCommand(photosCmd)
 }

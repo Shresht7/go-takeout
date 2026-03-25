@@ -1,47 +1,23 @@
 package photos
 
 import (
-	"flag"
 	"fmt"
-	"path/filepath"
 )
 
-// Command-line arguments for the scan subcommand
-type argsScan struct {
-	inputDir string
+// ScanConfig holds the configuration for the scan subcommand
+type ScanConfig struct {
+	InputDir string
 }
 
-// Parse the command-line arguments for the scan subcommand and return an argsScan struct.
-func parseScan(arguments []string) argsScan {
-	var args argsScan
-
-	// Parse the command-line arguments for the scan subcommand
-	scanCmd := flag.NewFlagSet("scan", flag.ExitOnError)
-	scanCmd.StringVar(&args.inputDir, "input", "./", "Path to the Google Takeout Photos directory")
-	scanCmd.Parse(arguments)
-
-	// Resolve absolute paths for input directory
-	inputDir, err := filepath.Abs(args.inputDir)
-	if err != nil {
-		fmt.Printf("Error resolving input directory: %v\n", err)
-		return args
-	}
-	args.inputDir = inputDir
-
-	return args
-}
-
-// Scan is the main function for the "scan" subcommand.
-func Scan(arguments []string) {
-	args := parseScan(arguments)
-
+// Scan performs the scanning of the directory.
+func Scan(config ScanConfig) {
 	scanner := newScanner()
-	err := scanner.Scan(args.inputDir)
+	err := scanner.Scan(config.InputDir)
 	if err != nil {
 		fmt.Printf("Error scanning directory: %v\n", err)
 		return
 	}
 
-	fmt.Printf("Scan: %s\n\n", args.inputDir)
+	fmt.Printf("Scan: %s\n\n", config.InputDir)
 	scanner.printSummary()
 }

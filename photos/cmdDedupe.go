@@ -1,35 +1,29 @@
 package photos
 
 import (
-	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/zeebo/blake3"
 )
 
-// Dedupe handles the "dedupe" subcommand for photos.
-func Dedupe(arguments []string) {
-	flagSet := flag.NewFlagSet("dedupe", flag.ExitOnError)
-	inputDir := flagSet.String("input", ".", "Directory to scan for duplicates (default: current directory)")
-	simulate := flagSet.Bool("simulate", false, "If set, the program will only simulate the deduplication process without making any changes.")
-	deleteMode := flagSet.Bool("delete", false, "If set, the program will delete duplicate files instead of creating hard links.")
-	flagSet.Parse(arguments)
+// DedupeConfig holds the configuration for the dedupe subcommand
+type DedupeConfig struct {
+	TargetDir  string
+	Simulate   bool
+	DeleteMode bool
+	Workers    int
+}
 
-	targetDir := *inputDir
-	if targetDir == "" {
-		targetDir = "."
-	}
-
-	absDir, err := filepath.Abs(targetDir)
+// Dedupe handles the deduplication of photo files.
+func Dedupe(config DedupeConfig) {
+	absDir, err := filepath.Abs(config.TargetDir)
 	if err != nil {
-		fmt.Printf("Error: could not determine absolute path for %s: %v\n", targetDir, err)
+		fmt.Printf("Error: could not determine absolute path for %s: %v\n", config.TargetDir, err)
 		os.Exit(1)
 	}
 
@@ -37,7 +31,7 @@ func Dedupe(arguments []string) {
 
 	// Pass 1: Group by size
 	sizeGroups := make(map[int64][]string)
-	err = filepath.WalkDir(absDir, func(path string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(absDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -86,17 +80,15 @@ func Dedupe(arguments []string) {
 	hashGroups := make(map[string][]string)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	var failedHashes int32
 
 	jobs := make(chan string, 100)
-	for i := 0; i < 8; i++ { // Use 8 workers for hashing
+	for i := 0; i < config.Workers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for path := range jobs {
 				hash, err := hashFile(path)
 				if err != nil {
-					atomic.AddInt32(&failedHashes, 1)
 					_ = bar.Add(1)
 					continue
 				}
@@ -135,16 +127,16 @@ func Dedupe(arguments []string) {
 			duplicate := paths[i]
 			spaceSaved += size
 
-			if *simulate {
+			if config.Simulate {
 				action := "Link"
-				if *deleteMode {
+				if config.DeleteMode {
 					action = "Delete"
 				}
 				fmt.Printf("[SIMULATE] %s duplicate: %s (matches %s)\n", action, duplicate, winner)
 				continue
 			}
 
-			if *deleteMode {
+			if config.DeleteMode {
 				// Pure delete mode
 				if err := os.Remove(duplicate); err != nil {
 					fmt.Printf("[FAIL] Error deleting duplicate %s: %v\n", duplicate, err)
@@ -153,14 +145,12 @@ func Dedupe(arguments []string) {
 				fmt.Printf("[DELETE] %s\n", duplicate)
 			} else {
 				// Default: Hard link mode
-				// Remove the duplicate first, then link
 				if err := os.Remove(duplicate); err != nil {
 					fmt.Printf("[FAIL] Error removing duplicate %s for linking: %v\n", duplicate, err)
 					continue
 				}
 				if err := os.Link(winner, duplicate); err != nil {
 					fmt.Printf("[FAIL] Error creating hard link for %s: %v\n", duplicate, err)
-					// Try to restore the file if possible? (Actually, it's a bit late now)
 					continue
 				}
 				fmt.Printf("[LINK] %s -> %s\n", duplicate, winner)
@@ -171,9 +161,9 @@ func Dedupe(arguments []string) {
 	fmt.Printf("\nSummary:\n")
 	fmt.Printf("  Duplicates found: %d\n", duplicatesFound)
 	fmt.Printf("  Space to reclaim: %.2f MB\n", float64(spaceSaved)/1024/1024)
-	if *simulate {
+	if config.Simulate {
 		fmt.Printf("  (Simulation only, no changes made)\n")
-	} else if *deleteMode {
+	} else if config.DeleteMode {
 		fmt.Printf("  Space reclaimed by deleting duplicates.\n")
 	} else {
 		fmt.Printf("  Space reclaimed by using hard links.\n")
