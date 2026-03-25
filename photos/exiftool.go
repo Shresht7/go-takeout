@@ -154,3 +154,31 @@ func isUnsetDate(dateStr string) bool {
 func isUnsetTime(timeStr string) bool {
 	return timeStr == "" || timeStr == "00:00:00" || timeStr == "0000:00:00"
 }
+
+// StringArray unmarshals either a single JSON string or an array of JSON strings
+type StringArray []string
+
+func (s *StringArray) UnmarshalJSON(bytes []byte) error {
+	// Try unmarshaling as a single string
+	var single string
+	if err := json.Unmarshal(bytes, &single); err == nil {
+		*s = StringArray{single}
+		return nil
+	}
+
+	// Try unmarshaling as an array of strings
+	var array []string
+	if err := json.Unmarshal(bytes, &array); err == nil {
+		*s = StringArray(array)
+		return nil
+	}
+
+	// If value is null or empty, leave nil/empty
+	var empty interface{}
+	if err := json.Unmarshal(bytes, &empty); err == nil {
+		*s = nil
+		return nil
+	}
+
+	return fmt.Errorf("invalid JSON for StringArray: %s", string(bytes))
+}
