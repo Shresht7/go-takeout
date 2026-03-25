@@ -65,18 +65,50 @@ func Reconcile(arguments []string) {
 	for mediaPath, jsonPath := range scanner.matchedJsonMap {
 		var metadata ImageMetadata
 		if err := helpers.ReadJsonFile(jsonPath, &metadata); err != nil {
-			fmt.Printf("Error reading JSON metadata from %s: %v\n", jsonPath, err)
+			fmt.Printf("[FAIL] Error reading JSON metadata from %s: %v\n", jsonPath, err)
 			failed++
+			continue
+		}
+
+		changes := buildExifArgs(metadata)
+		if len(changes) == 0 {
+			fmt.Printf("[SKIP] No metadata changes needed for %s\n", mediaPath)
+			skipped++
 			continue
 		}
 
 		if args.simulate {
 			fmt.Printf("[SIMULATE] Apply Metadata from %s to %s\n", jsonPath, mediaPath)
+			for _, change := range changes {
+				fmt.Printf("  %s\n", change)
+			}
 			skipped++
 			continue
 		}
 
-		fmt.Printf("Applying metadata from %s to %s\n", jsonPath, mediaPath)
+		// Determine output path, mirroring the input directory structure if outputDir is specified
+		destPath, err := helpers.MirrorPath(args.inputDir, args.outputDir, mediaPath)
+		if err != nil {
+			fmt.Printf("[FAIL] Error determining destination path for %s: %v\n", mediaPath, err)
+			failed++
+			continue
+		}
+
+		// Copy the media file to the destination path
+		if err := helpers.CopyFile(mediaPath, destPath); err != nil {
+			fmt.Printf("[FAIL] Error copying file from %s to %s: %v\n", mediaPath, destPath, err)
+			failed++
+			continue
+		}
+
+		// Apply metadata changes using exiftool
+		if err := runExifTool(destPath, changes); err != nil {
+			fmt.Printf("[FAIL] Error applying metadata to %s: %v\n", destPath, err)
+			failed++
+			continue
+		}
+
+		fmt.Printf("[INFO] Successfully applied metadata to %s\n", destPath)
 		applied++
 	}
 
