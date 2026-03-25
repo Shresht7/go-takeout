@@ -9,18 +9,20 @@ import (
 // RunPhotos is the entry point for the "photos" subcommand.
 // It parses the subcommand arguments and dispatches to the appropriate function in the photos package.
 func RunPhotos(arguments []string) {
+	// If no subcommand is provided, default to "scan"
+	if len(arguments) == 0 {
+		arguments = append(arguments, "scan")
+	}
+
 	// Determine the subcommand to execute based on the first argument
 	subcommand := arguments[0]
-	if subcommand == "" {
-		subcommand = "scan" // Default to "scan" if no subcommand is provided
-	}
 
 	// Dispatch to the appropriate function in the photos package based on the subcommand
 	switch subcommand {
 	case "scan":
 		photos.Scan(arguments[1:])
 	case "json", "expect":
-		photos.Expect(arguments[1])
+		photos.Expect(arguments[1:])
 	case "metadata", "info":
 		photos.GetMetadata(arguments[1:])
 	case "reconcile", "apply":
@@ -33,6 +35,7 @@ func RunPhotos(arguments []string) {
 	}
 }
 
+// showHelp displays usage information for the "photos" subcommand and its available subcommands and options.
 func showHelp() {
 	fmt.Println("Usage: go-takeout photos <subcommand> [options]")
 	fmt.Println()

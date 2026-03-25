@@ -38,7 +38,12 @@ func deriveMetadataJsonPath(mediaPath string) string {
 	return jsonPath
 }
 
-func Expect(mediaPath string) {
+func Expect(arguments []string) {
+	if len(arguments) == 0 {
+		fmt.Println("Please provide a media file path as an argument.")
+		return
+	}
+	mediaPath := arguments[0]
 	expectedJsonPath := deriveMetadataJsonPath(mediaPath)
 	if expectedJsonPath == "" {
 		fmt.Println("Could not derive expected JSON path for media file:", mediaPath)
