@@ -28,19 +28,19 @@ func Test_buildExifArgs(t *testing.T) {
 	want := []string{
 		"-Title=Test Photo",
 		"-Description=This is a test photo.",
-		"-DateTimeOriginal=2021:08:15 14:30:00",
-		"-CreateDate=2021:08:15 14:30:00",
 		"-GPSLatitude=37.774900",
 		"-GPSLongitude=-122.419400",
 		"-GPSAltitude=10.000000",
-		"-GPSTimeStamp=14:30:00",
-		"-GPSDateStamp=2021:08:15",
 		"-GPSLatitudeRef=N",
 		"-GPSLongitudeRef=W",
 		"-PersonInImage=Alice",
 		"-PersonInImage=Bob",
+		"-DateTimeOriginal=2021:08:15 14:30:00",
+		"-CreateDate=2021:08:15 14:30:00",
+		"-GPSTimeStamp=14:30:00",
+		"-GPSDateStamp=2021:08:15",
 	}
-	got := buildExifArgs(metadata, existing)
+	got := buildExifArgs("photo.jpg", metadata, existing)
 	if len(got) != len(want) || strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("buildExifArgs() = %v, want %v", got, want)
 	}
@@ -70,7 +70,7 @@ func Test_buildExifArgs_noChanges(t *testing.T) {
 		PersonInImage:    []string{"Alice", "Bob"},
 	}
 	want := []string{}
-	got := buildExifArgs(metadata, existing)
+	got := buildExifArgs("photo.jpg", metadata, existing)
 	if len(got) != len(want) || strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("buildExifArgs() = %v, want %v", got, want)
 	}
@@ -97,19 +97,49 @@ func Test_buildExifArgs_partialChanges(t *testing.T) {
 	}
 	want := []string{
 		"-Description=This is a test photo.",
-		"-DateTimeOriginal=2021:08:15 14:30:00",
 		"-GPSLatitude=37.774900",
 		"-GPSLongitude=-122.419400",
 		"-GPSAltitude=10.000000",
-		"-GPSTimeStamp=14:30:00",
-		"-GPSDateStamp=2021:08:15",
 		"-GPSLatitudeRef=N",
 		"-GPSLongitudeRef=W",
 		"-PersonInImage=Bob",
+		"-DateTimeOriginal=2021:08:15 14:30:00",
+		"-GPSTimeStamp=14:30:00",
+		"-GPSDateStamp=2021:08:15",
 	}
-	got := buildExifArgs(metadata, existing)
+	got := buildExifArgs("photo.jpg", metadata, existing)
 	if len(got) != len(want) || strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("buildExifArgs() = %v, want %v", got, want)
+	}
+}
+
+func Test_buildExifArgs_Video(t *testing.T) {
+	metadata := ImageMetadata{
+		Title:          "Test Video",
+		Description:    "This is a test video.",
+		PhotoTakenTime: Timestamp{Timestamp: 1629037800}, // 2021-08-15 14:30:00 UTC
+		GeoDataExif:    GeoData{Latitude: 37.7749, Longitude: -122.4194, Altitude: 10},
+	}
+	existing := ExistingTags{
+		Title:       "",
+		Description: "",
+		CreateDate:  "0000:00:00 00:00:00",
+		GPSLatitude: 0,
+	}
+	want := []string{
+		"-Title=Test Video",
+		"-Description=This is a test video.",
+		"-GPSLatitude=37.774900",
+		"-GPSLongitude=-122.419400",
+		"-GPSAltitude=10.000000",
+		"-GPSLatitudeRef=N",
+		"-GPSLongitudeRef=W",
+		"-CreateDate=2021:08:15 14:30:00",
+		"-ModifyDate=2021:08:15 14:30:00",
+	}
+	got := buildExifArgs("video.mp4", metadata, existing)
+	if len(got) != len(want) || strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("buildExifArgs_Video() = %v, want %v", got, want)
 	}
 }
 
