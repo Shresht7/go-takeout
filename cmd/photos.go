@@ -27,6 +27,8 @@ func RunPhotos(arguments []string) {
 		photos.GetMetadata(arguments[1:])
 	case "reconcile", "apply", "process":
 		photos.Reconcile(arguments[1:])
+	case "dedupe":
+		photos.Dedupe(arguments[1:])
 	case "help", "--help", "-h":
 		showHelp()
 	default:
@@ -44,6 +46,7 @@ func showHelp() {
 	fmt.Println("  expect  		Show expected JSON metadata filepath for a given media file")
 	fmt.Println("  metadata 	Get metadata for a media file")
 	fmt.Println("  reconcile  	Reconcile media files with their JSON metadata")
+	fmt.Println("  dedupe     	Find and link duplicate files")
 	fmt.Println()
 	fmt.Println("Options:")
 	fmt.Println("  --help, -h    Show this help message")
