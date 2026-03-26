@@ -81,9 +81,13 @@ func (v *verifier) verifyFile(originalMediaPath, jsonPath string) error {
 
 	// Date Check
 	if metadata.PhotoTakenTime.Timestamp > 0 {
-		expectedDate := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC().Format("2006:01:02 15:04:05")
-		if existing.DateTimeOriginal != expectedDate && !isUnsetDate(existing.DateTimeOriginal) {
-			return fmt.Errorf("[MISMATCH] Date mismatch for %s: EXIF='%s', JSON='%s'", reconciledPath, existing.DateTimeOriginal, expectedDate)
+		jsonTime := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC()
+		expectedDate := jsonTime.Format("2006:01:02 15:04:05")
+		if !isUnsetDate(existing.DateTimeOriginal) && existing.DateTimeOriginal != expectedDate {
+			exifTime, parseErr := time.ParseInLocation("2006:01:02 15:04:05", existing.DateTimeOriginal, time.UTC)
+			if parseErr != nil || !isValidTimezoneOffset(exifTime.Sub(jsonTime)) {
+				return fmt.Errorf("[MISMATCH] Date mismatch for %s: EXIF='%s', JSON='%s'", reconciledPath, existing.DateTimeOriginal, expectedDate)
+			}
 		}
 	}
 
@@ -128,6 +132,18 @@ func abs(x float64) float64 {
 		return -x
 	}
 	return x
+}
+
+// isValidTimezoneOffset reports whether d could represent a valid UTC timezone offset.
+// EXIF DateTimeOriginal stores local time; JSON photoTakenTime stores UTC. A difference
+// of exactly a valid offset (multiple of 15 min, within ±14 h) is not a data mismatch.
+func isValidTimezoneOffset(d time.Duration) bool {
+	totalSeconds := int64(d.Seconds())
+	if totalSeconds%60 != 0 {
+		return false
+	}
+	totalMinutes := totalSeconds / 60
+	return totalMinutes%15 == 0 && totalMinutes >= -14*60 && totalMinutes <= 14*60
 }
 
 func Verify(config VerifyConfig) {
