@@ -243,9 +243,9 @@ func sanitizeExifString(s string) string {
 	}
 
 	// Replace newlines and carriage returns with spaces
+	s = strings.ReplaceAll(s, "\r\n", "")
 	s = strings.ReplaceAll(s, "\n", "")
 	s = strings.ReplaceAll(s, "\r", "")
-	s = strings.ReplaceAll(s, "\r\n", "")
 
 	// Replace any embedded NULs
 	s = strings.ReplaceAll(s, "\x00", "")
