@@ -108,8 +108,8 @@ func (r *Reconciler) ReconcileFile(mediaPath, jsonPath string) error {
 			return fmt.Errorf("[FAIL] Error applying metadata to %s: %v", destPath, err)
 		}
 	} else {
+		// No EXIF changes needed but the file was still copied successfully
 		atomic.AddInt32(&r.skipped, 1)
-		return nil
 	}
 
 	atomic.AddInt32(&r.applied, 1)

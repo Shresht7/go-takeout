@@ -8,9 +8,8 @@ import (
 	"github.com/Shresht7/go-takeout/helpers"
 )
 
-// The metadata subcommand is a utility to read and display the metadata from a given media file or album directory.
-func GetMetadata(arguments []string) {
-	file := arguments[0]
+// GetMetadata reads and displays the metadata for the given media file or album directory.
+func GetMetadata(file string) {
 
 	extension := filepath.Ext(file)
 

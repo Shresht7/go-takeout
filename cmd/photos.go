@@ -31,7 +31,7 @@ var metadataCmd = &cobra.Command{
 	Short: "Get metadata for a media file",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		photos.GetMetadata([]string{"--input", args[0]})
+		photos.GetMetadata(args[0])
 		return nil
 	},
 }
