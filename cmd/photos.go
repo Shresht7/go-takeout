@@ -91,19 +91,27 @@ var fixTimesCmd = &cobra.Command{
 }
 
 var verifyCmd = &cobra.Command{
-	Use:   "verify [directory]",
-	Short: "Verify that media files match their JSON metadata",
-	Args:  cobra.MaximumNArgs(1),
+	Use:   "verify",
+	Short: "Verify that reconciled media files match their JSON metadata",
+	Long: `Verify that media files have had metadata correctly applied.
+
+Provide the original Google Takeout directory (which contains the
+supplemental-metadata.json files) and the reconciled output directory
+(produced by the reconcile command). The command reads each JSON file
+from the original directory and checks that the corresponding file in
+the reconciled directory has the expected EXIF tags.
+
+If --reconciled is omitted the command falls back to verifying the
+original directory in-place (legacy behaviour).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		targetDir := "./"
-		if len(args) > 0 {
-			targetDir = args[0]
-		}
+		original, _ := cmd.Flags().GetString("original")
+		reconciled, _ := cmd.Flags().GetString("reconciled")
 		workers, _ := cmd.Flags().GetInt("workers")
 
 		photos.Verify(photos.VerifyConfig{
-			InputDir: targetDir,
-			Workers:  workers,
+			OriginalDir:   original,
+			ReconciledDir: reconciled,
+			Workers:       workers,
 		})
 		return nil
 	},
@@ -121,6 +129,8 @@ func init() {
 	dedupeCmd.Flags().Bool("delete", false, "Delete duplicate files")
 	dedupeCmd.Flags().Int("workers", runtime.NumCPU(), "Number of concurrent workers")
 
+	verifyCmd.Flags().String("original", "./", "Path to the original Google Takeout directory (contains supplemental-metadata.json files)")
+	verifyCmd.Flags().String("reconciled", "", "Path to the reconciled output directory (produced by the reconcile command)")
 	verifyCmd.Flags().Int("workers", runtime.NumCPU(), "Number of concurrent workers")
 
 	photosCmd.AddCommand(scanCmd, metadataCmd, reconcileCmd, dedupeCmd, fixTimesCmd, verifyCmd)

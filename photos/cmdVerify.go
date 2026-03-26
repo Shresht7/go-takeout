@@ -2,6 +2,7 @@ package photos
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -11,17 +12,26 @@ import (
 	"github.com/schollz/progressbar/v3"
 )
 
+// VerifyConfig holds the configuration for the verify subcommand.
+// OriginalDir is the Google Takeout source directory containing media files and
+// their supplemental-metadata JSON files.
+// ReconciledDir is the output directory produced by the reconcile command, where
+// media files have had metadata applied and may have been renamed.
+// When ReconciledDir is empty the command falls back to verifying OriginalDir
+// in-place (legacy behaviour).
 type VerifyConfig struct {
-	InputDir string
-	Workers  int
+	OriginalDir   string
+	ReconciledDir string
+	Workers       int
 }
 
 type verifier struct {
-	inputDir string
-	bar      *progressbar.ProgressBar
-	mu       sync.Mutex
-	errors   []string
-	checked  int32
+	originalDir   string
+	reconciledDir string
+	bar           *progressbar.ProgressBar
+	mu            sync.Mutex
+	errors        []string
+	checked       int32
 }
 
 func (v *verifier) addError(err error) {
@@ -30,17 +40,41 @@ func (v *verifier) addError(err error) {
 	v.errors = append(v.errors, err.Error())
 }
 
-func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
+// reconciledMediaPath returns the path of the reconciled counterpart for an
+// original media file. If a reconciled dir is set it mirrors the relative path
+// and applies the same rename logic the reconciler uses (metadata Title).
+func (v *verifier) reconciledMediaPath(originalMediaPath, jsonPath string) (string, error) {
+	if v.reconciledDir == "" {
+		return originalMediaPath, nil
+	}
+
+	// Read JSON to get the title for filename restoration
+	var metadata ImageMetadata
+	if err := helpers.ReadJsonFile(jsonPath, &metadata); err != nil {
+		return "", fmt.Errorf("could not read JSON: %v", err)
+	}
+
+	r := &Reconciler{inputDir: v.originalDir, outputDir: v.reconciledDir}
+	return r.targetPath(originalMediaPath, metadata.Title)
+}
+
+func (v *verifier) verifyFile(originalMediaPath, jsonPath string) error {
+	// Determine path of the reconciled media file to inspect
+	reconciledPath, err := v.reconciledMediaPath(originalMediaPath, jsonPath)
+	if err != nil {
+		return fmt.Errorf("[FAIL] Could not determine reconciled path for %s: %v", originalMediaPath, err)
+	}
+
 	// 1. Read JSON
 	var metadata ImageMetadata
 	if err := helpers.ReadJsonFile(jsonPath, &metadata); err != nil {
-		return fmt.Errorf("[FAIL] Could not read JSON for %s: %v", mediaPath, err)
+		return fmt.Errorf("[FAIL] Could not read JSON for %s: %v", originalMediaPath, err)
 	}
 
-	// 2. Read EXIF
-	existing, err := readExistingTags(mediaPath)
+	// 2. Read EXIF from the reconciled file
+	existing, err := readExistingTags(reconciledPath)
 	if err != nil {
-		return fmt.Errorf("[FAIL] Could not read EXIF for %s: %v", mediaPath, err)
+		return fmt.Errorf("[FAIL] Could not read EXIF for %s: %v", reconciledPath, err)
 	}
 
 	// 3. Logic verification
@@ -49,7 +83,7 @@ func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
 	if metadata.PhotoTakenTime.Timestamp > 0 {
 		expectedDate := time.Unix(metadata.PhotoTakenTime.Timestamp, 0).UTC().Format("2006:01:02 15:04:05")
 		if existing.DateTimeOriginal != expectedDate && !isUnsetDate(existing.DateTimeOriginal) {
-			return fmt.Errorf("[MISMATCH] Date mismatch for %s: EXIF='%s', JSON='%s'", mediaPath, existing.DateTimeOriginal, expectedDate)
+			return fmt.Errorf("[MISMATCH] Date mismatch for %s: EXIF='%s', JSON='%s'", reconciledPath, existing.DateTimeOriginal, expectedDate)
 		}
 	}
 
@@ -59,16 +93,16 @@ func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
 		if abs(existing.GPSLatitude-metadata.GeoData.Latitude) > 0.0001 ||
 			abs(existing.GPSLongitude-metadata.GeoData.Longitude) > 0.0001 {
 			return fmt.Errorf("[MISMATCH] GPS mismatch for %s: EXIF='%f,%f', JSON='%f,%f'",
-				mediaPath, existing.GPSLatitude, existing.GPSLongitude, metadata.GeoData.Latitude, metadata.GeoData.Longitude)
+				reconciledPath, existing.GPSLatitude, existing.GPSLongitude, metadata.GeoData.Latitude, metadata.GeoData.Longitude)
 		}
 	}
 
 	// Title/Description Check
 	if metadata.Title != "" && sanitizeExifString(metadata.Title) != existing.Title {
-		return fmt.Errorf("[MISMATCH] Title mismatch for %s: EXIF='%s', JSON='%s'", mediaPath, existing.Title, metadata.Title)
+		return fmt.Errorf("[MISMATCH] Title mismatch for %s: EXIF='%s', JSON='%s'", reconciledPath, existing.Title, metadata.Title)
 	}
 	if metadata.Description != "" && sanitizeExifString(metadata.Description) != existing.Description {
-		return fmt.Errorf("[MISMATCH] Description mismatch for %s: EXIF='%s', JSON='%s'", mediaPath, existing.Description, metadata.Description)
+		return fmt.Errorf("[MISMATCH] Description mismatch for %s: EXIF='%s', JSON='%s'", reconciledPath, existing.Description, metadata.Description)
 	}
 
 	// People Check
@@ -81,7 +115,7 @@ func (v *verifier) verifyFile(mediaPath, jsonPath string) error {
 			}
 		}
 		if !found {
-			return fmt.Errorf("[MISMATCH] Person '%s' not found in EXIF tags for %s", person.Name, mediaPath)
+			return fmt.Errorf("[MISMATCH] Person '%s' not found in EXIF tags for %s", person.Name, reconciledPath)
 		}
 	}
 
@@ -97,26 +131,56 @@ func abs(x float64) float64 {
 }
 
 func Verify(config VerifyConfig) {
+	// Check if exiftool is available
+	if err := exifToolExists(); err != nil {
+		fmt.Println("Error: exiftool is not available. Please install exiftool to use the verify command.")
+		return
+	}
+
+	// Scan the original/source directory for media+JSON pairs
+	scanDir := config.OriginalDir
 	scanner := newScanner()
-	if err := scanner.Scan(config.InputDir); err != nil {
+	if err := scanner.Scan(scanDir); err != nil {
 		fmt.Printf("Error scanning: %v\n", err)
 		return
 	}
 
+	reconciledDir := config.ReconciledDir
+	if reconciledDir != "" {
+		absReconciled, err := filepath.Abs(reconciledDir)
+		if err != nil {
+			fmt.Printf("Error: could not resolve reconciled directory: %v\n", err)
+			return
+		}
+		reconciledDir = absReconciled
+	}
+
 	totalJobs := len(scanner.matchedJsonMap)
+	if totalJobs == 0 {
+		fmt.Println("No media files with matching JSON metadata found.")
+		return
+	}
+
+	fmt.Printf("Verifying %d files", totalJobs)
+	if reconciledDir != "" {
+		fmt.Printf(" (original: %s, reconciled: %s)", config.OriginalDir, reconciledDir)
+	}
+	fmt.Println()
+
 	bar := progressbar.Default(int64(totalJobs))
 
 	v := &verifier{
-		inputDir: config.InputDir,
-		bar:      bar,
+		originalDir:   scanDir,
+		reconciledDir: reconciledDir,
+		bar:           bar,
 	}
 
-	type job struct {
+	type verifyJob struct {
 		media string
 		json  string
 	}
 
-	jobs := make(chan job, 100)
+	jobs := make(chan verifyJob, 100)
 	var wg sync.WaitGroup
 
 	for i := 0; i < config.Workers; i++ {
@@ -133,17 +197,18 @@ func Verify(config VerifyConfig) {
 	}
 
 	for m, j := range scanner.matchedJsonMap {
-		jobs <- job{m, j}
+		jobs <- verifyJob{m, j}
 	}
 	close(jobs)
 	wg.Wait()
 
+	fmt.Println()
 	if len(v.errors) > 0 {
-		fmt.Printf("\nFound %d issues:\n", len(v.errors))
+		fmt.Printf("Found %d issues:\n", len(v.errors))
 		for _, e := range v.errors {
 			fmt.Println(e)
 		}
 	} else {
-		fmt.Println("\nAll files verified successfully.")
+		fmt.Printf("All %d files verified successfully.\n", atomic.LoadInt32(&v.checked))
 	}
 }
