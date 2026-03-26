@@ -65,6 +65,18 @@ func TestTargetPath(t *testing.T) {
 			metadataTitle: "photo(1).jpg",
 			want:          filepath.Join("output", "photo(1)(1).jpg"), // Current logic re-appends markers found on disk
 		},
+		{
+			name:          "multi-digit duplicate marker",
+			mediaPath:     filepath.Join("input", "album", "photo(10).jpg"),
+			metadataTitle: "photo.jpg",
+			want:          filepath.Join("output", "album", "photo(10).jpg"),
+		},
+		{
+			name:          "edited with multi-digit duplicate marker",
+			mediaPath:     filepath.Join("input", "album", "photo-edited(12).jpg"),
+			metadataTitle: "photo.jpg",
+			want:          filepath.Join("output", "album", "photo-edited(12).jpg"),
+		},
 	}
 
 	for _, tt := range tests {

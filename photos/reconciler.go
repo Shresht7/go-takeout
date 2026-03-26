@@ -62,17 +62,8 @@ func (r *Reconciler) targetPath(mediaPath string, metadataTitle string) (string,
 	originalExt := filepath.Ext(originalBase)
 	originalName := originalBase[:len(originalBase)-len(originalExt)]
 
-	var duplicateMarker string
-	if idx := len(originalName) - 3; idx > 1 && originalName[idx] == '(' && originalName[len(originalName)-1] == ')' && originalName[idx-1] != ' ' {
-		duplicateMarker = originalName[idx:]
-		originalName = originalName[:idx]
-	}
-
-	isEdited := false
-	if len(originalName) > 7 && originalName[len(originalName)-7:] == "-edited" {
-		isEdited = true
-		originalName = originalName[:len(originalName)-7]
-	}
+	originalName, duplicateMarker := splitDuplicateMarker(originalName)
+	originalName, isEdited := splitEditedSuffix(originalName)
 
 	// Build new filename using the base name from the metadata Title
 	titleExt := filepath.Ext(metadataTitle)

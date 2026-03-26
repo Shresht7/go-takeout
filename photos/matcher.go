@@ -2,7 +2,34 @@ package photos
 
 import (
 	"path/filepath"
+	"regexp"
+	"strings"
 )
+
+// duplicateMarkerRe matches trailing duplicate markers like (1), (2), (10), etc.
+var duplicateMarkerRe = regexp.MustCompile(`\(\d+\)$`)
+
+// splitDuplicateMarker splits a filename stem into the base name and any trailing
+// duplicate marker (e.g. "(1)", "(10)"). Returns ("photo", "(1)") for "photo(1)".
+func splitDuplicateMarker(name string) (base string, marker string) {
+	loc := duplicateMarkerRe.FindStringIndex(name)
+	if loc == nil || loc[0] == 0 {
+		return name, ""
+	}
+	// Only treat it as a marker if there's no space before the '('
+	if name[loc[0]-1] == ' ' {
+		return name, ""
+	}
+	return name[:loc[0]], name[loc[0]:]
+}
+
+// splitEditedSuffix removes a trailing "-edited" suffix, returning the base and whether it was present.
+func splitEditedSuffix(name string) (base string, edited bool) {
+	if strings.HasSuffix(name, "-edited") {
+		return name[:len(name)-7], true
+	}
+	return name, false
+}
 
 func deriveMetadataJsonPath(mediaPath string) string {
 	dir := filepath.Dir(mediaPath)
@@ -10,17 +37,11 @@ func deriveMetadataJsonPath(mediaPath string) string {
 	ext := filepath.Ext(base)
 	name := base[:len(base)-len(ext)]
 
-	// Check for duplicate markers like (1), (2), etc.
-	var duplicateMarker string
-	if idx := len(name) - 3; idx > 1 && name[idx] == '(' && name[len(name)-1] == ')' && name[idx-1] != ' ' {
-		duplicateMarker = name[idx:]
-		name = name[:idx]
-	}
+	// Check for duplicate markers like (1), (2), (10), etc.
+	name, duplicateMarker := splitDuplicateMarker(name)
 
 	// Remove any "-edited" suffix from the name
-	if len(name) > 7 && name[len(name)-7:] == "-edited" {
-		name = name[:len(name)-7]
-	}
+	name, _ = splitEditedSuffix(name)
 
 	// Construct the expected JSON filename
 	jsonName := name + ext + ".supplemental-metadata"
