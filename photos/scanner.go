@@ -155,13 +155,13 @@ func (s *Scanner) printSummary() {
 
 // isImage checks if a file extension corresponds to an image format.
 func isImage(ext string) bool {
-	extensions := []string{".jpg", ".jpeg", ".png", ".heic", ".webp"}
+	extensions := []string{".jpg", ".jpeg", ".png", ".heic", ".webp", ".tif", ".tiff", ".dng", ".raw", ".bmp", ".svg"}
 	return helpers.Contains(extensions, ext)
 }
 
 // isVideo checks if a file extension corresponds to a video format.
 func isVideo(ext string) bool {
-	extensions := []string{".mp4", ".mov", ".avi", ".mkv", ".3gp", ".m4v", ".mpg", ".mpeg", ".wmv"}
+	extensions := []string{".mp4", ".mov", ".avi", ".mkv", ".3gp", ".m4v", ".mpg", ".mpeg", ".wmv", ".flv", ".ts"}
 	return helpers.Contains(extensions, ext)
 }
 
