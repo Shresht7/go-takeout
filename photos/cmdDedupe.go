@@ -5,11 +5,15 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sync"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/zeebo/blake3"
 )
+
+// photosFromYearRe matches directory names like "Photos from 2021", "Photos from 2022", etc.
+var photosFromYearRe = regexp.MustCompile(`(?i)^Photos from \d{4}$`)
 
 // DedupeConfig holds the configuration for the dedupe subcommand
 type DedupeConfig struct {
@@ -17,6 +21,44 @@ type DedupeConfig struct {
 	Simulate   bool
 	DeleteMode bool
 	Workers    int
+}
+
+// isPhotosFromYearDir returns true if any ancestor directory of the given path
+// matches "Photos from <Year>" (e.g. "Photos from 2021").
+func isPhotosFromYearDir(path string) bool {
+	dir := filepath.Dir(path)
+	for dir != "." && dir != string(filepath.Separator) && dir != filepath.VolumeName(dir)+string(filepath.Separator) {
+		base := filepath.Base(dir)
+		if photosFromYearRe.MatchString(base) {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return false
+}
+
+// pickWinner selects the preferred file from a group of duplicates.
+// Files in "Photos from <Year>" directories are preferred as the canonical source.
+func pickWinner(paths []string) (winner string, duplicates []string) {
+	winnerIdx := 0
+	for i, p := range paths {
+		if isPhotosFromYearDir(p) {
+			winnerIdx = i
+			break
+		}
+	}
+	winner = paths[winnerIdx]
+	duplicates = make([]string, 0, len(paths)-1)
+	for i, p := range paths {
+		if i != winnerIdx {
+			duplicates = append(duplicates, p)
+		}
+	}
+	return winner, duplicates
 }
 
 // Dedupe handles the deduplication of photo files.
@@ -118,13 +160,12 @@ func Dedupe(config DedupeConfig) {
 			continue
 		}
 
-		duplicatesFound += len(paths) - 1
-		winner := paths[0]
+		winner, dupes := pickWinner(paths)
+		duplicatesFound += len(dupes)
 		winnerInfo, _ := os.Stat(winner)
 		size := winnerInfo.Size()
 
-		for i := 1; i < len(paths); i++ {
-			duplicate := paths[i]
+		for _, duplicate := range dupes {
 			spaceSaved += size
 
 			if config.Simulate {
