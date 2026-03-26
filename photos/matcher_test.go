@@ -15,9 +15,9 @@ func TestSplitDuplicateMarker(t *testing.T) {
 		{"photo(1)", "photo", "(1)"},
 		{"photo(10)", "photo", "(10)"},
 		{"photo(123)", "photo", "(123)"},
-		{"photo (1)", "photo (1)", ""},  // space before ( means not a marker
+		{"photo (1)", "photo (1)", ""}, // space before ( means not a marker
 		{"photo-edited(3)", "photo-edited", "(3)"},
-		{"(1)", "(1)", ""},              // marker at position 0 with nothing before
+		{"(1)", "(1)", ""}, // marker at position 0 with nothing before
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
